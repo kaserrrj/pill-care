@@ -131,6 +131,25 @@ npm run check            # 아무 말 없으면 통과
 | `;` | 문장 끝. JS는 생략해도 되지만 이 저장소는 Prettier가 붙여 줘요 |
 | (`main` 없음) | 파일을 위에서 아래로 바로 실행해요. `public static void main`이 필요 없어요 |
 
+#### 자주 쓰는 타입 (Java와 대응)
+| TS 타입 | 값 예 | Java로 치면 | 메모 |
+|---|---|---|---|
+| `string` | `'타이레놀'` | `String`, `char` | 글자 하나도 string이에요. 소문자 `string`으로 써요(대문자 `String`은 다른 거라 쓰지 않아요) |
+| `number` | `500`, `0.5`, `-1` | `int`, `long`, `double` 전부 | 숫자 타입은 **하나뿐**이에요(내부는 double). 정수는 약 9천조(2^53-1)까지 정확해요 |
+| `boolean` | `true`, `false` | `boolean` | |
+| `string[]` / `number[]` | `['08:00', '20:00']` | `List<String>`, 배열 | `Array<string>`과 같아요 |
+| `[number, number]` | `[120, 80]` | (없음) | 튜플: 길이와 자리별 타입이 고정이에요. 혈압 같은 값에 써요 |
+| `{ name: string }` / `interface` | `{ name: '오메가3' }` | DTO 클래스, `record` | 클래스 없이 객체 모양만 정의해요(모듈 ③) |
+| `Record<string, number>` | `{ 타이레놀: 10 }` | `Map<String, Integer>` | 키-값 묶음(모듈 ⑤⑥) |
+| `null` / `undefined` | | `null` | "없음"이 두 가지예요. 이 프로젝트는 값이 없음을 직접 표시할 때 `null`, 선택 속성(`?`)은 `undefined` |
+| `'A' \| 'B'` | `'AFTER_MEAL'` | `enum` | 정해진 문자열만 허용해요(모듈 ④) |
+| `void` | | `void` | 함수 반환값 없음 |
+| `unknown` | | `Object` 비슷 | "아직 모름". 확인하기 전엔 못 써요(모듈 ②) |
+| `any` | | (없음) | 타입 검사를 **끄는** 타입이에요. 쓰지 않아요 |
+
+- 날짜는 `Date` 객체도 있지만, 서버와 JSON으로 주고받을 거라 이 프로젝트는 `'2026-12-21'` 같은 **string**으로 다뤄요(모듈 ③).
+- 아주 큰 정수가 필요할 때를 위한 `bigint`(`10n`)도 있지만, 이 앱에서는 쓸 일이 없어요.
+
 #### TypeScript 타입 표기 기본 (`src/01-type-syntax.ts`)
 규칙은 하나예요. **이름 뒤에 `: 타입`**. 어디에 붙이는지만 익히면 돼요.
 
