@@ -1,0 +1,123 @@
+# 모듈 ③ 개발 도구
+
+## 목표
+Node(nvm), VS Code + ESLint·Prettier, JDK 21, IntelliJ, Bruno 설치하고 하나씩 동작 확인
+
+## 해설
+| 도구 | 하는 일 | Java 쪽으로 치면 |
+|---|---|---|
+| Node.js | 브라우저 밖에서 JS/TS를 실행. React 개발 서버·빌드 도구가 Node 위에서 돌아요 | JVM |
+| npm | 라이브러리 설치·관리 (Node에 포함) | Maven/Gradle 의존성 관리 |
+| nvm | Node 버전을 여러 개 깔고 바꿔 쓰기 | SDKMAN, 여러 JDK 전환 |
+| ESLint | 코드의 실수·나쁜 패턴 검사 | Checkstyle, SonarLint |
+| Prettier | 코드 모양(들여쓰기, 따옴표) 자동 정리 | IntelliJ 자동 포맷 |
+| Bruno | API 요청 보내보기. 요청을 **파일로** 저장해서 Git에 같이 커밋 가능 | Postman |
+
+**왜 nvm으로 Node를 까나**: 프로젝트마다 요구하는 Node 버전이 달라요. 처음부터 nvm으로 깔면 나중에 버전 바꿀 때 지우고 다시 깔 필요가 없어요.
+
+**Node 버전**: 짝수 버전이 LTS(장기 지원)가 돼요. 지금 LTS는 **v26(Lithium)**, 최신은 v26.15.0 (2026-12-07)이에요.
+
+## 따라치기
+
+### 1. 한 번에 설치 (PowerShell, 관리자)
+```powershell
+# -e: 정확히 이 ID만. 각 줄 설치가 끝나면 다음 줄
+winget install -e --id CoreyButler.NVMforWindows      # nvm (Windows판)
+winget install -e --id Microsoft.VisualStudioCode
+winget install -e --id EclipseAdoptium.Temurin.21.JDK # 무료 OpenJDK 21 배포판
+winget install -e --id JetBrains.Toolbox              # IntelliJ 설치·업데이트 관리 앱
+winget install -e --id Bruno.Bruno
+```
+> ID를 못 찾는다고 나오면 `winget search 이름`으로 정확한 ID를 확인하세요.
+> 설치가 끝나면 **PowerShell을 닫고 관리자로 다시 열어요.** 환경변수(PATH)는 새 창부터 적용돼요.
+
+### 2. Node 설치 (PowerShell, 관리자)
+```powershell
+nvm version            # nvm 설치 확인
+nvm install lts        # 현재 LTS(26.x) 설치
+nvm list               # 설치된 버전 목록. 표시된 번호 확인
+nvm use 26.15.0        # 위에서 본 번호로 (관리자 권한 필요)
+node -v                # v26.x.x
+npm -v
+```
+> 기존에 Node를 다른 방법으로 깐 적이 있으면 먼저 지워야 nvm이 제대로 동작해요. 지금 PC는 깨끗하니 괜찮아요.
+
+### 3. JDK 확인
+```powershell
+java -version          # openjdk version "21.x.x" ... Temurin
+echo $env:JAVA_HOME    # 비어 있으면 아래처럼 설정
+```
+JAVA_HOME이 비어 있으면: 시작 → "시스템 환경 변수 편집" → 환경 변수 → 시스템 변수 새로 만들기 → `JAVA_HOME` = `C:\Program Files\Eclipse Adoptium\jdk-21...` (실제 폴더명).
+Spring Boot 4.x도 Java 17 이상이면 돼서 21이면 충분해요.
+
+### 4. IntelliJ
+Toolbox 실행 → **IntelliJ IDEA** 설치. 2025.3부터 Community/Ultimate가 하나로 합쳐졌고, 구독 없이도 Java·Spring 기본 개발은 무료로 돼요(일부 고급 기능은 체험판 후 유료). 실행해서 첫 화면이 나오면 OK. 백엔드 단계 전까지는 더 할 게 없어요.
+
+### 5. VS Code 확장과 공용 설정
+VS Code 실행 → `파일 → 폴더 열기` → `C:\dev\pill-care`. 터미널(Ctrl+`)에서:
+```bash
+code --install-extension dbaeumer.vscode-eslint
+code --install-extension esbenp.prettier-vscode
+```
+`.vscode/settings.json` 만들기 (저장소에 커밋해서 어느 PC에서든 같은 설정):
+```jsonc
+{
+  // 저장할 때 Prettier로 자동 정리
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  // 저장할 때 ESLint가 고칠 수 있는 건 자동 수정
+  "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" },
+  // 줄바꿈 LF로 통일 (.gitattributes와 맞춤)
+  "files.eol": "\n"
+}
+```
+루트에 `.prettierrc` 만들기:
+```json
+{
+  "singleQuote": true,
+  "semi": true,
+  "printWidth": 100
+}
+```
+> ESLint 규칙 파일(`eslint.config.js`)은 2단계에서 TypeScript 프로젝트를 만들 때 같이 만들어요. 규칙은 프로젝트마다 붙는 거라 지금은 확장만 깔아 둬요.
+
+**동작 확인**: `test.js`를 만들고 `const a = "hi"   ;` 처럼 엉망으로 쓴 뒤 저장 → `const a = 'hi';`로 바뀌면 Prettier 동작. 확인 후 파일 삭제.
+
+### 6. Bruno로 첫 요청
+1. Bruno 실행 → **Create Collection** → 이름 `pill-care`, 위치 `C:\dev\pill-care\bruno`
+2. **New Request** → 이름 `github-zen`, GET `https://api.github.com/zen` → 보내기(Ctrl+Enter)
+3. 오른쪽에 짧은 영어 문장이 오면 성공
+4. `bruno/` 폴더에 `.bru` 파일이 생긴 걸 확인 → 요청이 그냥 텍스트 파일이라 Git으로 관리돼요
+
+```bash
+git add .vscode/settings.json .prettierrc bruno/
+git commit -m "chore: VS Code 공용 설정, Prettier, Bruno 컬렉션"
+git push
+```
+
+## 체크포인트
+- [ ] `node -v` → v26.x, `java -version` → 21.x
+- [ ] VS Code에서 저장하면 Prettier가 따옴표를 바꿔 준다
+- [ ] IntelliJ가 실행된다
+- [ ] Bruno 요청 파일이 GitHub에 올라가 있다
+
+## 사용 버전과 링크 (2026-12-17 확인)
+- Node.js v26.15.0 LTS (nodejs.org/dist 기준), nvm-windows 최신, Temurin JDK 21, IntelliJ IDEA 최신, Bruno 최신
+- Node 릴리스 일정: https://nodejs.org/ko/about/previous-releases
+- nvm-windows: https://github.com/coreybutler/nvm-windows
+- winget: https://learn.microsoft.com/ko-kr/windows/package-manager/winget/
+- Temurin: https://adoptium.net/
+- IntelliJ IDEA: https://www.jetbrains.com/idea/download/
+- VS Code 문서: https://code.visualstudio.com/docs
+- ESLint 확장: https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint
+- Prettier: https://prettier.io/docs/
+- Bruno 문서: https://docs.usebruno.com/
+
+## 학습 기록 틀
+```markdown
+### ③ 개발 도구
+- 설치한 버전: node / java / IntelliJ
+- nvm을 쓰는 이유 (내 말로):
+- ESLint와 Prettier 차이:
+- 막혔던 점과 해결:
+```
