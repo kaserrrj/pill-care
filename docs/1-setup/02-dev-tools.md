@@ -121,6 +121,20 @@ git push
 ```
 > 🍴 Fork: Local Changes에서 해당 파일만 Stage → Commit → Push. `.env`가 목록에 없는지 꼭 확인
 
+## 자주 막히는 곳
+**`nvm` 명령을 인식하지 못함** (`'nvm'은(는) ... 인식되지 않습니다` / `The term 'nvm' is not recognized`)
+- nvm 설치가 PATH 환경변수에 `NVM_HOME`, `NVM_SYMLINK`를 등록하는데, **이미 열려 있던 창에는 반영되지 않아요.** PowerShell·VS Code를 전부 닫고 새로 열면 대부분 해결돼요.
+- 그래도 안 되면 `echo $env:NVM_HOME`(PowerShell)으로 값이 있는지 확인하세요. 비어 있으면 설치가 덜 된 거라 nvm을 지우고 다시 설치해요.
+
+**PowerShell에서 `npm -v` 하면 `npm.ps1 파일을 로드할 수 없습니다 ... 스크립트를 실행할 수 없으므로` 오류**
+- Windows PowerShell은 기본으로 **스크립트(.ps1) 실행을 막아 둬요.** npm이 `npm.ps1` 스크립트로 실행돼서 걸리는 거예요.
+- 내 계정에서만 "내 PC에서 만든 스크립트와 서명된 스크립트는 허용"으로 바꿔요:
+  ```powershell
+  Set-ExecutionPolicy -Scope CurrentUser RemoteSigned   # 물어보면 Y
+  Get-ExecutionPolicy -List                             # CurrentUser가 RemoteSigned면 OK
+  ```
+- **Git Bash(VS Code 터미널)에서는 이 문제가 없어요.** 앞으로 npm은 VS Code 터미널(Git Bash)에서 치면 돼요.
+
 ## 체크포인트
 - [ ] `node -v` → v26.x, `java -version` → 21.x
 - [ ] VS Code에서 저장하면 Prettier가 따옴표를 바꿔 준다
