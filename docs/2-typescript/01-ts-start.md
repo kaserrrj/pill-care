@@ -265,6 +265,7 @@ git push
 - **편집기 빨간 줄과 `npm run check` 결과가 다름**: VS Code에 들어 있는 TS 버전과 프로젝트의 TS 7이 다를 수 있어요. 판단은 **터미널의 `npm run check` 결과**를 기준으로 해요.
 - **`npm tsc -v`가 `11.x.x`를 보여 줌**: 그건 npm 자신의 버전이에요. 설치된 도구 실행은 `npx tsc -v`예요.
 - **저장소 루트(`/c/dev/pill-care`)에서 `npm install`을 함**: 루트에 `package.json`, `package-lock.json`, `node_modules/`가 생겨요. 셋 다 지우고 `cd playground/ts` 한 뒤 다시 설치해요. 터미널 프롬프트의 경로를 꼭 확인해요.
+- **`npm run check` → `Missing script: "check"`**: `playground/ts/package.json`에 `scripts`가 없어요. package.json을 `src/` 같은 다른 폴더에 만들었다면 `npm install`이 devDependencies만 든 새 파일을 만들어요. `playground/ts/package.json`을 위 내용 전체로 바꿔요.
 - **`git status`에 `node_modules/`가 보임**: 루트 `.gitignore`에 `node_modules/`가 있는지 확인(1단계 ①에서 넣었어요).
 
 ## 체크포인트
