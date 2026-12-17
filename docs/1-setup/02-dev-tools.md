@@ -157,8 +157,12 @@ git push
 - Bruno 문서: https://docs.usebruno.com/
 
 ## 학습 기록 틀
+- **저장 파일**: `docs/study-log/1-setup.md` (1단계 모듈 4개 기록을 이 파일 하나에 순서대로 이어서 써요)
+- **파일 안 제목**: `### ② 개발 도구` (아래 틀 첫 줄 그대로)
+- 파일을 처음 만들 때는 맨 위에 `# 1단계 개발 환경 세팅 학습 기록` 한 줄을 넣어요.
+- 커밋 메시지 예: `docs: 1단계 ② 학습 기록`
 ```markdown
-### ③ 개발 도구
+### ② 개발 도구
 - 설치한 버전: node / java / VS Code
 - nvm을 쓰는 이유 (내 말로):
 - Temurin과 Oracle JDK 차이 (내 말로):

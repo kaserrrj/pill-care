@@ -95,8 +95,12 @@ git push
 - Markdown 문법(GitHub 공식): https://docs.github.com/ko/get-started/writing-on-github/getting-started-with-writing-and-formatting-on-github/basic-writing-and-formatting-syntax
 
 ## 학습 기록 틀
+- **저장 파일**: `docs/study-log/1-setup.md` (1단계 모듈 4개 기록을 이 파일 하나에 순서대로 이어서 써요)
+- **파일 안 제목**: `### ③ 저장소 구조` (아래 틀 첫 줄 그대로)
+- 파일을 처음 만들 때는 맨 위에 `# 1단계 개발 환경 세팅 학습 기록` 한 줄을 넣어요.
+- 커밋 메시지 예: `docs: 1단계 ③ 학습 기록`
 ```markdown
-### ② 저장소 구조
+### ③ 저장소 구조
 - 폴더를 이렇게 나눈 이유 (내 말로):
 - 빈 폴더에 .gitkeep을 넣는 이유:
 ```
