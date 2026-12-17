@@ -139,6 +139,7 @@ git status               # .env 가 없어야 함!
 git commit -m "chore: PostgreSQL, Redis compose 추가"
 git push
 ```
+> 🍴 Fork: Local Changes에서 해당 파일만 Stage → Commit → Push. `.env`가 목록에 없는지 꼭 확인
 
 ## 직접 해보기 (1단계 마무리, 자료 보지 않고)
 - 컨테이너를 모두 내렸다가 한 줄로 다시 띄우고, `medicine` 테이블(id, name, dose)을 만들어 약 3개를 넣고 조회하기

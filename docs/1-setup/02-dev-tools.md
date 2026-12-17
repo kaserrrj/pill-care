@@ -1,4 +1,6 @@
-# 모듈 ③ 개발 도구
+# 모듈 ② 개발 도구
+
+> 이 모듈을 먼저 끝내 두면, 이후 모듈 ③④는 전부 VS Code(편집 + 터미널)와 Fork로 진행해요.
 
 ## 목표
 Node(nvm), VS Code + ESLint·Prettier, JDK 21, IntelliJ, Bruno 설치하고 하나씩 동작 확인
@@ -54,7 +56,11 @@ Spring Boot 4.x도 Java 17 이상이면 돼서 21이면 충분해요.
 Toolbox 실행 → **IntelliJ IDEA** 설치. 2025.3부터 Community/Ultimate가 하나로 합쳐졌고, 구독 없이도 Java·Spring 기본 개발은 무료로 돼요(일부 고급 기능은 체험판 후 유료). 실행해서 첫 화면이 나오면 OK. 백엔드 단계 전까지는 더 할 게 없어요.
 
 ### 5. VS Code 확장과 공용 설정
-VS Code 실행 → `파일 → 폴더 열기` → `C:\dev\pill-care`. 터미널(Ctrl+`)에서:
+VS Code 실행 → `파일 → 폴더 열기` → `C:\dev\pill-care`.
+
+**터미널을 Git Bash로**: 앞으로 VS Code 안의 터미널(Ctrl+`)에서 명령을 쳐요. `Ctrl+Shift+P` → `Terminal: Select Default Profile` → **Git Bash** 선택. 새 터미널을 열면 Git Bash가 떠요. (winget, nvm처럼 관리자 권한이 필요한 명령만 PowerShell 관리자 창에서 해요)
+
+터미널에서:
 ```bash
 code --install-extension dbaeumer.vscode-eslint
 code --install-extension esbenp.prettier-vscode
@@ -94,6 +100,7 @@ git add .vscode/settings.json .prettierrc bruno/
 git commit -m "chore: VS Code 공용 설정, Prettier, Bruno 컬렉션"
 git push
 ```
+> 🍴 Fork: Local Changes에서 해당 파일만 Stage → Commit → Push. `.env`가 목록에 없는지 꼭 확인
 
 ## 체크포인트
 - [ ] `node -v` → v26.x, `java -version` → 21.x

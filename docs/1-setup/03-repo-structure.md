@@ -1,4 +1,6 @@
-# 모듈 ② 저장소 구조
+# 모듈 ③ 저장소 구조
+
+> 모듈 ②에서 설치한 VS Code로 `C:\dev\pill-care`를 열고, 명령은 VS Code 터미널(Git Bash)에서 쳐요. 커밋은 명령어든 Fork든 편한 쪽으로 하세요.
 
 ## 목표
 - 한 저장소(모노레포)에 웹·서버·앱 폴더를 나누고, 루트 README로 저장소 소개하기
@@ -13,16 +15,16 @@
 ### 빈 폴더는 Git에 안 올라가요
 Git은 **파일**만 추적해요. 빈 폴더를 올리려면 안에 아무 파일이나 하나 둬야 해서, 관례로 빈 파일 `.gitkeep`을 넣어요. 나중에 진짜 코드가 생기면 지워도 돼요.
 
-## 따라치기 (Git Bash, `/c/dev/pill-care`에서)
+## 따라치기 (VS Code 터미널, `/c/dev/pill-care`에서)
 ```bash
 cd /c/dev/pill-care
-git pull                 # 제가 올린 docs/ 받아오기
+git pull                 # 최신 docs/ 받아오기 (Fork: Pull 버튼)
 
 # -p: 중간 폴더까지 한 번에 만들고, 이미 있으면 그냥 넘어감
-mkdir -p frontend backend app shared bruno docs/study-log
+mkdir -p frontend backend app shared docs/study-log   # bruno/는 모듈 ②에서 이미 생김
 
 # 빈 폴더마다 .gitkeep 넣기
-for d in frontend backend app shared bruno; do touch "$d/.gitkeep"; done
+for d in frontend backend app shared; do touch "$d/.gitkeep"; done
 ```
 
 완성 모양:
@@ -32,7 +34,7 @@ pill-care/
 ├─ backend/       # 5단계: Spring Boot API
 ├─ app/           # 7단계: React Native(Expo)
 ├─ shared/        # 2단계~: 웹·앱 공용 타입
-├─ bruno/         # API 요청 모음 (모듈 ③)
+├─ bruno/         # API 요청 모음 (모듈 ②에서 생성)
 ├─ docs/
 │  ├─ 1-setup/    # 이 자료
 │  └─ study-log/  # 내 학습 기록
@@ -43,7 +45,7 @@ pill-care/
 └─ README.md
 ```
 
-루트 `README.md` (메모장이나 VS Code로). 아래를 복사해서 내 말로 고쳐 보세요.
+루트 `README.md`를 VS Code에서 새 파일로 만들어요(탐색기에서 루트 선택 → 새 파일). `Ctrl+Shift+V`로 미리보기가 돼요. 아래를 복사해서 내 말로 고쳐 보세요.
 ```markdown
 # pill-care 💊
 
@@ -77,9 +79,13 @@ git status               # 무엇이 올라가는지 꼭 눈으로 확인하는 
 git commit -m "chore: 저장소 폴더 구조와 README"
 git push
 ```
+> 🍴 Fork: Local Changes → 전체 Stage → 메시지 입력 → Commit → Push
 
 ## 직접 해보기
-- `docs/study-log/1-setup.md`를 만들고 모듈 ① 기록부터 채워서 커밋해 보세요.
+- 학습 기록 파일을 `docs/study-log/1-setup.md`에 두고 모듈 ①② 기록을 채워 커밋해 보세요. 자료 폴더(`docs/1-setup/`) 안에 만들어 뒀다면 기록 위치로 옮겨요:
+  ```bash
+  git mv docs/1-setup/study-log/1-setup.md docs/study-log/1-setup.md   # 이동도 Git 기록에 남김
+  ```
 
 ## 체크포인트
 - [ ] GitHub 웹에서 폴더 5개와 README가 보이고, README가 첫 화면에 예쁘게 나온다

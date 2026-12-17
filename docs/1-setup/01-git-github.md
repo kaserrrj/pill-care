@@ -111,7 +111,7 @@ cd pill-care
 
 `.gitignore`와 `.gitattributes`는 둘 다 **저장소 맨 위 폴더(루트)**에 만들어요: `C:\dev\pill-care\.gitignore`, `C:\dev\pill-care\.gitattributes` (`docs` 폴더와 같은 위치).
 
-> **메모장 주의**: 그냥 저장하면 `.gitignore.txt`가 돼요. 저장 창에서 **파일 형식: 모든 파일**로 바꾸고 파일 이름에 `.gitignore`를 입력하세요. Git Bash에서 `ls -a`로 이름 끝에 `.txt`가 없는지 확인해요. (VS Code는 모듈 ③에서 설치해요)
+> **메모장 주의**: 그냥 저장하면 `.gitignore.txt`가 돼요. 저장 창에서 **파일 형식: 모든 파일**로 바꾸고 파일 이름에 `.gitignore`를 입력하세요. Git Bash에서 `ls -a`로 이름 끝에 `.txt`가 없는지 확인해요. (VS Code는 모듈 ②에서 설치해요)
 
 `.gitignore` 만들기 (= **무엇을 올리지 않을지**):
 ```gitignore
