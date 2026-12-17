@@ -1,0 +1,143 @@
+# 모듈 ⑤ 제네릭
+
+## 목표
+- 제네릭 함수와 제네릭 타입을 만들 수 있다
+- `extends`로 제약을 걸고, `keyof`로 객체 키를 타입으로 다룰 수 있다
+- 앱 전체에서 쓸 `ApiResponse<T>`와 `groupBy`를 만든다
+
+## 건너뛰기 체크
+1. `function first(list: any[])`와 `function first<T>(list: T[])`의 결과 타입은 각각?
+2. `<T extends { id: number }>`는 무슨 뜻?
+
+## 원리: 타입을 매개변수로 받는 함수
+```mermaid
+flowchart LR
+  A["first#lt;T#gt;(list: T[]): T | undefined"] --> B["first(['08:00'])"]
+  A --> C["first([500])"]
+  B -->|"인자를 보고 T = string 추론"| D["string | undefined"]
+  C -->|"T = number"| E["number | undefined"]
+```
+- 값 매개변수처럼 **타입 매개변수 `T`** 를 두고, 부를 때 정해지게 해요. 대부분 인자를 보고 TS가 추론해서 `first<string>(...)`처럼 적을 일이 드물어요.
+- `any`로 받아도 "동작"은 같지만 반환 타입이 `any`가 되어 그 뒤의 실수를 못 잡아요. 제네릭은 **들어온 타입 정보를 끝까지 이어 주는 것**이 목적이에요.
+- Java 제네릭과 생각하는 방식은 거의 같아요. 차이는: 원시 타입도 그대로 `T`가 되고(`List<Integer>` 같은 박싱 없음), 메서드 호출 때 추론이 훨씬 적극적이에요. 실행 때 지워지는 것도 같아요.
+
+## 해설
+| 문법 | 뜻 | Java로 치면 |
+|---|---|---|
+| `function f<T>(x: T): T` | 제네릭 함수 | `<T> T f(T x)` |
+| `type Box<T> = { value: T }` | 제네릭 타입 | `class Box<T>` |
+| `<T extends { id: number }>` | T는 최소한 `id: number`를 가져야 | `<T extends HasId>` (단, 구조로 판단) |
+| `keyof T` | T의 키 이름들의 유니온 | (해당 없음) |
+| `T[K]` | T에서 키 K의 값 타입 | (해당 없음) |
+| `Record<string, T>` | 키가 string, 값이 T인 객체 | `Map<String, T>` 느낌 |
+
+`ApiResponse<T>`처럼 **제네릭 + 판별 유니온**을 같이 쓰면, 성공이면 `data`, 실패면 `error`만 쓰게 강제할 수 있어요. 3단계 React에서 서버 응답을 다룰 때 그대로 써요.
+
+## 따라치기 `src/05-generics.ts`
+```ts
+// ── 1. 왜 제네릭? any로 받으면 타입 정보가 사라져요 ──
+function firstAny(list: any[]) {
+  return list[0]; // 반환이 any → 이후 실수를 못 잡음
+}
+
+// <T>: "부를 때 정해지는 타입 자리"
+function first<T>(list: T[]): T | undefined {
+  return list[0];
+}
+const t = first(['08:00', '13:00']); // T = string 으로 추론 → string | undefined
+const n = first([500, 1000]); // T = number
+
+// ── 2. 제네릭 타입: API 응답 껍데기 하나로 여러 데이터 ──
+type ApiResponse<T> = { ok: true; data: T } | { ok: false; error: string };
+
+interface Medication {
+  id: number;
+  name: string;
+}
+const res: ApiResponse<Medication[]> = { ok: true, data: [{ id: 1, name: '타이레놀' }] };
+if (res.ok) {
+  console.log('약 개수:', res.data.length); // ok로 좁혀서 data 사용
+}
+
+// ── 3. 제약(extends): "최소한 이건 가진 T" ──
+function findById<T extends { id: number }>(list: T[], id: number): T | undefined {
+  return list.find((x) => x.id === id);
+}
+// findById(['a'], 1);   // ❌ string에는 id가 없음
+
+// ── 4. keyof: 객체 키 이름들의 유니온 ──
+type MedKey = keyof Medication; // 'id' | 'name'
+function pluck<T, K extends keyof T>(list: T[], key: K): T[K][] {
+  return list.map((x) => x[key]);
+}
+
+// ── 5. 직접 만드는 유용한 함수: 날짜별로 묶기 ──
+function groupBy<T>(list: T[], keyOf: (item: T) => string): Record<string, T[]> {
+  const out: Record<string, T[]> = {};
+  for (const item of list) {
+    const k = keyOf(item);
+    (out[k] ??= []).push(item); // ??= : 없으면 빈 배열을 넣고 push
+  }
+  return out;
+}
+
+const records = [
+  { date: '2026-12-21', medId: 1 },
+  { date: '2026-12-21', medId: 2 },
+  { date: '2026-12-22', medId: 1 },
+];
+const byDate = groupBy(records, (r) => r.date);
+console.log(byDate['2026-12-21']?.length); // 2
+
+const key: MedKey = 'name';
+console.log(
+  firstAny([1]),
+  t,
+  n,
+  findById(res.ok ? res.data : [], 1)?.name,
+  pluck(records, 'medId'),
+  key,
+);
+```
+```bash
+node src/05-generics.ts
+npm run check
+```
+실행 결과:
+```
+약 개수: 1
+2
+1 08:00 500 타이레놀 [ 1, 2, 1 ] name
+```
+`t`, `n`, `byDate`, `pluck(records, 'medId')`에 마우스를 올려 추론된 타입을 확인해요. `pluck(records, 'medID')`처럼 키를 틀리게 쓰면 어떻게 되는지도 해 봐요.
+
+## 직접 해보기
+- `function countBy<T>(list: T[], keyOf: (item: T) => string): Record<string, number>`: 키별 개수 세기. 복용 기록을 시간대(`'08'`, `'13'`…)별로 세는 데 써 봐요.
+- `function sortBy<T>(list: T[], key: keyof T): T[]`: 원본을 바꾸지 않고 정렬된 새 배열을 돌려주기(`[...list].sort(...)`). 값이 number/string일 때만 생각해도 돼요.
+- `ApiResponse<T>`를 받아서 성공이면 data, 실패면 기본값을 돌려주는 `function unwrapOr<T>(res: ApiResponse<T>, fallback: T): T`
+
+## 자주 막히는 곳
+- **`Type 'string' is not assignable to type '{ id: number; }'`**: `extends` 제약을 어긴 거예요. 넘긴 값에 요구한 속성이 있는지 봐요.
+- **`T`인데 `.length`나 `.id`를 못 씀**: 아무 제약 없는 `T`는 "아무 타입"이라 속성을 몰라요. 필요한 속성을 `extends`로 요구해요.
+- **화살표 함수 제네릭**: `const f = <T,>(x: T) => x;` 형태도 있어요(React의 `.tsx`에서는 `<T,>`처럼 쉼표가 필요할 때가 있어요).
+
+## 체크포인트
+- [ ] 위 실행 결과가 똑같이 나오고 `npm run check` 통과
+- [ ] `any` 대신 제네릭을 쓰는 이유를 한 문장으로 말할 수 있다
+- [ ] 직접 해보기 3개 중 2개 이상 커밋 (`feat(playground): 제네릭 연습`)
+
+## 링크 (2026-12-17 확인, TypeScript 7.0.2)
+- 핸드북 Generics: https://www.typescriptlang.org/docs/handbook/2/generics.html
+- 핸드북 Keyof Type Operator: https://www.typescriptlang.org/docs/handbook/2/keyof-types.html
+- 핸드북 Indexed Access Types (`T[K]`): https://www.typescriptlang.org/docs/handbook/2/indexed-access-types.html
+
+## 학습 기록 틀
+- **저장 파일**: `docs/study-log/2-typescript.md`
+- **파일 안 제목**: `### ⑤ 제네릭`
+- 커밋 메시지 예: `docs: 2단계 ⑤ 학습 기록`
+```markdown
+### ⑤ 제네릭
+- 제네릭을 쓰는 이유 (내 말로):
+- Java 제네릭과 같은 점 / 다른 점:
+- 막혔던 점과 해결:
+```
