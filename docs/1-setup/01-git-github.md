@@ -155,6 +155,17 @@ git check-ignore -v .env   # 어떤 규칙 때문에 무시되는지 보여줌
 rm .env
 ```
 
+### 7. (선택) GUI 도구 Fork로 커밋하기
+커밋·push는 GUI 도구 **Fork**로 해도 돼요. 다만 명령어 기본(`status`, `add`, `commit`, `push`, `pull`)은 한 번씩 손으로 쳐 보고 넘어가요. 나중에 Jenkins, Docker 안에서는 GUI 없이 명령어만 쓰거든요.
+```powershell
+winget install -e --id Fork.Fork     # 무료 평가판, 기간 제한 없이 사용 가능(정식은 유료 라이선스)
+```
+- 처음 실행 시 이름·이메일은 2번에서 설정한 값이 그대로 보여야 해요.
+- **File → Preferences → Git → SSH Client**를 **OpenSSH**로 두면 3번에서 만든 `~/.ssh/id_ed25519` 키를 그대로 써요.
+- 이미 clone한 저장소는 **File → Open Repository**로 `C:\dev\pill-care`를 열면 돼요.
+- 화면과 명령의 대응: 왼쪽 Unstaged → **Stage**(= `git add`), 메시지 입력 → **Commit**(= `git commit`), 위쪽 **Push / Pull** 버튼.
+- Fork 공식 사이트: https://git-fork.com/
+
 ## 직접 해보기
 - 커밋 메시지 규칙을 하나 정해 보세요. 이 자료는 `종류: 내용` 형식(feat, fix, docs, chore)을 써요.
 - `.gitignore`에 이미 커밋된 파일을 나중에 추가하면 어떻게 되는지 찾아보고, 해결 명령(`git rm --cached`)을 기록에 적어 보세요.
