@@ -46,6 +46,22 @@ npm -v
 > 기존에 Node를 다른 방법으로 깐 적이 있으면 먼저 지워야 nvm이 제대로 동작해요. 지금 PC는 깨끗하니 괜찮아요.
 
 ### 3. JDK 확인
+
+**Temurin과 Oracle JDK, 뭐가 다른가요?**
+둘 다 같은 오픈소스 코드(**OpenJDK**)로 만든 JDK라서 기능과 성능은 사실상 같아요. 차이는 **누가 빌드했고, 어떤 라이선스로 배포하느냐**예요.
+
+| | Eclipse Temurin | Oracle JDK |
+|---|---|---|
+| 만든 곳 | Eclipse 재단 Adoptium 프로젝트 | Oracle |
+| 소스 | OpenJDK | OpenJDK (+ Oracle 빌드) |
+| 라이선스 | GPLv2 + Classpath Exception (오픈소스) | JDK 21은 2026년 9월까지 NFTC(무료), 그 이후 업데이트는 **OTN 라이선스** |
+| 회사·상용 사용 | 무료 | 21의 최신 업데이트를 회사에서 쓰려면 **유료 구독** 필요 |
+| 보안 업데이트 | 무료로 계속 제공 | 구독자에게 제공 |
+
+- NFTC(No-Fee Terms and Conditions): Oracle이 LTS 버전을 **다음 LTS가 나오고 1년 뒤까지만** 무료로 주는 조건이에요. JDK 25(LTS)가 2025년 9월에 나와서 JDK 21의 무료 기간은 2026년 9월에 끝났어요.
+- 그래서 개인 공부든 회사든 **Temurin 같은 OpenJDK 배포판을 쓰면 라이선스 걱정이 없어요.** (같은 부류: Amazon Corretto, Microsoft Build of OpenJDK, Azul Zulu)
+- 회사 서버에서 Oracle JDK를 쓰고 있다면 라이선스를 확인해 볼 만한 포인트예요.
+
 ```powershell
 java -version          # openjdk version "21.x.x" ... Temurin
 echo $env:JAVA_HOME    # 비어 있으면 아래처럼 설정
@@ -117,6 +133,8 @@ git push
 - nvm-windows: https://github.com/coreybutler/nvm-windows
 - winget: https://learn.microsoft.com/ko-kr/windows/package-manager/winget/
 - Temurin: https://adoptium.net/
+- Oracle JDK 21 무료 라이선스 종료 안내(Oracle 블로그): https://blogs.oracle.com/java/post/jdk-21-approaches-end-of-permissive-license
+- Oracle Java 라이선스 FAQ: https://www.oracle.com/java/technologies/javase/jdk-faqs.html
 - VS Code에서 Java: https://code.visualstudio.com/docs/java/java-tutorial
 - VS Code에서 Spring Boot: https://code.visualstudio.com/docs/java/java-spring-boot
 - VS Code 문서: https://code.visualstudio.com/docs
@@ -129,6 +147,7 @@ git push
 ### ③ 개발 도구
 - 설치한 버전: node / java / VS Code
 - nvm을 쓰는 이유 (내 말로):
+- Temurin과 Oracle JDK 차이 (내 말로):
 - ESLint와 Prettier 차이:
 - 막혔던 점과 해결:
 ```
