@@ -39,6 +39,12 @@ git --version
 ```
 설치되면 시작 메뉴에 **Git Bash**가 생겨요. 여기부터는 Git Bash에서 해요.
 
+**Fork도 같이 설치** (Git 명령 대신 화면으로 커밋·push하는 도구. 이 모듈은 각 단계마다 `🍴 Fork로 하면`을 같이 적었어요)
+```powershell
+winget install -e --id Fork.Fork     # 무료 평가판, 기간 제한 없이 사용 가능(정식은 유료 라이선스)
+```
+> 명령어 기본(`status`, `add`, `commit`, `push`, `pull`)은 Fork를 쓰더라도 한 번씩 손으로 쳐 보세요. 나중에 Jenkins·Docker 안에서는 GUI 없이 명령어만 써요.
+
 ### 2. 이름·이메일 설정 (Git Bash)
 ```bash
 # 커밋에 찍히는 작성자 정보. GitHub 계정 이메일과 같게 해야 잔디(기여 그래프)에 잡혀요
@@ -57,6 +63,8 @@ git config --global core.autocrlf true
 # 설정 확인
 git config --global --list
 ```
+
+> 🍴 **Fork로 하면**: **File → Preferences → Git**에서 User Name, Email을 입력해도 같은 설정(`--global`)이 저장돼요. 위 명령으로 이미 했다면 여기 값이 그대로 보이는지만 확인하세요. 기본 브랜치·줄바꿈 설정은 명령으로 한 번 해 두면 Fork도 그대로 따라가요.
 
 ### 3. SSH 키 만들고 GitHub에 등록 (Git Bash)
 ```bash
@@ -78,6 +86,8 @@ ssh -T git@github.com
 ```
 > 회사망에서 22번 포트가 막혀 있으면 실패할 수 있어요. 그때는 GitHub 문서의 "Using SSH over the HTTPS port"(443 포트로 SSH)를 쓰거나 저한테 에러를 붙여주세요.
 
+> 🍴 **Fork로 하면**: 키 생성과 GitHub 등록은 위와 같아요. 그다음 **File → Preferences → Git → SSH Client**를 **OpenSSH**로 두면 방금 만든 `~/.ssh/id_ed25519` 키를 Fork도 그대로 써요.
+
 ### 4. GitHub에 공개 저장소 만들기 (웹)
 GitHub 오른쪽 위 **+ → New repository**
 - Repository name: `pill-care`
@@ -96,6 +106,8 @@ mkdir -p /c/dev && cd /c/dev
 git clone git@github.com:kaserrrj/pill-care.git
 cd pill-care
 ```
+
+> 🍴 **Fork로 하면**: **File → Clone** → Repository Url: `git@github.com:kaserrrj/pill-care.git`, Parent Folder: `C:\dev`, Name: `pill-care` → Clone. 왼쪽 목록에 저장소가 생겨요.
 
 `.gitignore`와 `.gitattributes`는 둘 다 **저장소 맨 위 폴더(루트)**에 만들어요: `C:\dev\pill-care\.gitignore`, `C:\dev\pill-care\.gitattributes` (`docs` 폴더와 같은 위치).
 
@@ -156,6 +168,12 @@ git push -u origin main     # -u: 다음부턴 git push만 쳐도 됨
 ```
 GitHub 웹에서 파일 2개가 보이면 성공이에요.
 
+> 🍴 **Fork로 하면** (화면과 명령의 대응):
+> 1. 저장소 화면 왼쪽 **Local Changes** 클릭 → **Unstaged** 목록에 두 파일이 보여요 (= `git status`)
+> 2. 파일 선택 → **Stage** (= `git add`). 오른쪽에 바뀐 내용이 미리 보여요
+> 3. 아래 메시지 칸에 `chore: gitignore, gitattributes 추가` 입력 → **Commit** (= `git commit`)
+> 4. 위쪽 **Push** 버튼 → origin / main 확인 → Push (= `git push`). 받아올 땐 **Pull** 버튼 (= `git pull`)
+
 ### 6. .gitignore 동작 확인
 ```bash
 echo "SECRET=abc" > .env
@@ -164,16 +182,7 @@ git check-ignore -v .env   # 어떤 규칙 때문에 무시되는지 보여줌
 rm .env
 ```
 
-### 7. (선택) GUI 도구 Fork로 커밋하기
-커밋·push는 GUI 도구 **Fork**로 해도 돼요. 다만 명령어 기본(`status`, `add`, `commit`, `push`, `pull`)은 한 번씩 손으로 쳐 보고 넘어가요. 나중에 Jenkins, Docker 안에서는 GUI 없이 명령어만 쓰거든요.
-```powershell
-winget install -e --id Fork.Fork     # 무료 평가판, 기간 제한 없이 사용 가능(정식은 유료 라이선스)
-```
-- 처음 실행 시 이름·이메일은 2번에서 설정한 값이 그대로 보여야 해요.
-- **File → Preferences → Git → SSH Client**를 **OpenSSH**로 두면 3번에서 만든 `~/.ssh/id_ed25519` 키를 그대로 써요.
-- 이미 clone한 저장소는 **File → Open Repository**로 `C:\dev\pill-care`를 열면 돼요.
-- 화면과 명령의 대응: 왼쪽 Unstaged → **Stage**(= `git add`), 메시지 입력 → **Commit**(= `git commit`), 위쪽 **Push / Pull** 버튼.
-- Fork 공식 사이트: https://git-fork.com/
+> 🍴 **Fork로 하면**: `.env`를 만든 뒤 Fork의 **Local Changes**를 보세요. 목록에 `.env`가 안 나오면 정상이에요. 만약 보인다면 `.gitignore` 이름·위치를 다시 확인하세요(`.gitignore.txt`가 흔한 실수).
 
 ## 직접 해보기
 - 커밋 메시지 규칙을 하나 정해 보세요. 이 자료는 `종류: 내용` 형식(feat, fix, docs, chore)을 써요.
@@ -191,6 +200,7 @@ winget install -e --id Fork.Fork     # 무료 평가판, 기간 제한 없이 �
 - 443 포트로 SSH: https://docs.github.com/ko/authentication/troubleshooting-ssh/using-ssh-over-the-https-port
 - 언어별 .gitignore 모음(GitHub 공식): https://github.com/github/gitignore
 - 키가 노출됐을 때: https://docs.github.com/ko/code-security/secret-scanning
+- Fork 공식 사이트: https://git-fork.com/
 - 영상: 세팅 단계는 문서 화면 따라가기가 더 정확해서 생략했어요.
 
 ## 학습 기록 틀 (docs/study-log/1-setup.md에 복사)
