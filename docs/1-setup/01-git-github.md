@@ -97,7 +97,11 @@ git clone git@github.com:kaserrrj/pill-care.git
 cd pill-care
 ```
 
-`.gitignore` 만들기. VS Code는 모듈 ③에서 까니까 지금은 메모장으로 해도 돼요: `notepad .gitignore`
+`.gitignore`와 `.gitattributes`는 둘 다 **저장소 맨 위 폴더(루트)**에 만들어요: `C:\dev\pill-care\.gitignore`, `C:\dev\pill-care\.gitattributes` (`docs` 폴더와 같은 위치).
+
+> **메모장 주의**: 그냥 저장하면 `.gitignore.txt`가 돼요. 저장 창에서 **파일 형식: 모든 파일**로 바꾸고 파일 이름에 `.gitignore`를 입력하세요. Git Bash에서 `ls -a`로 이름 끝에 `.txt`가 없는지 확인해요. (VS Code는 모듈 ③에서 설치해요)
+
+`.gitignore` 만들기 (= **무엇을 올리지 않을지**):
 ```gitignore
 # ===== 비밀값: 절대 커밋 금지 =====
 .env
@@ -130,7 +134,12 @@ backend/**/target/
 Thumbs.db
 .DS_Store
 ```
-`.gitattributes`도 만들어요 (줄바꿈을 저장소 안에서는 LF로 통일):
+`.gitattributes` 만들기 (= **올리는 파일을 어떻게 다룰지**). 파일 종류별로 Git이 어떻게 처리할지 정하는 규칙 파일이고, 여기서는 줄바꿈 통일에 써요.
+- Windows는 줄 끝을 `CRLF`(\r\n), 리눅스·맥은 `LF`(\n)로 저장해요.
+- 안 맞추면 내용은 그대로인데 모든 줄이 "변경됨"으로 잡히거나, 나중에 Docker·Jenkins(리눅스)에서 셸 스크립트가 `\r` 때문에 실행이 안 돼요.
+- `* text=auto eol=lf`: 텍스트 파일은 전부 LF로 통일
+- `*.bat`, `*.cmd`: Windows 전용 스크립트라 CRLF 유지
+- `*.png`, `*.jpg`는 `binary`: Git이 줄바꿈을 건드리면 이미지가 깨지니 손대지 않게
 ```gitattributes
 * text=auto eol=lf
 *.bat text eol=crlf
