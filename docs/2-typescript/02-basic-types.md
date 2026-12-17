@@ -1,0 +1,130 @@
+# 모듈 ② 기본 타입과 타입 추론
+
+## 목표
+- 기본 타입, 배열·튜플, 함수 타입을 쓸 수 있다
+- 타입을 **언제 직접 적고 언제 추론에 맡기는지** 안다
+- `any`와 `unknown`의 차이를 설명할 수 있다
+
+## 건너뛰기 체크
+1. `let a = 'x'`와 `const b = 'x'`의 타입은 각각 뭘까?
+2. 서버에서 받은 JSON을 `any`가 아니라 `unknown`으로 받는 이유는?
+
+## 원리: 타입 추론은 "값을 보고 붙이는 이름표"
+```mermaid
+flowchart TD
+  A["let memo = '식후 30분'"] --> B["값이 문자열 → memo: string<br/>(let은 나중에 바뀔 수 있어 넓게)"]
+  C["const unit = 'mg'"] --> D["절대 안 바뀜 → unit: 'mg'<br/>(값 그 자체가 타입 = 리터럴 타입)"]
+  E["function f(x) { ... }"] --> F["매개변수는 값이 없어 추론 불가<br/>→ 직접 적어야 함 (strict에서 에러)"]
+```
+- TS는 **값이 있는 곳**(변수 초기값, 함수 return)에서 타입을 알아내요. 그래서 대부분의 변수엔 타입을 안 적어도 돼요.
+- **함수 매개변수**는 값이 들어오기 전이라 추론할 수 없어요. 여기는 꼭 적어요.
+- 규칙 하나로 정리: **경계(함수 매개변수, 외부에서 들어오는 값)는 적고, 안쪽은 추론에 맡긴다.**
+
+## 해설
+| 타입 | 예 | 메모 |
+|---|---|---|
+| `string` | `'타이레놀'` | 작은따옴표·큰따옴표·백틱 모두 |
+| `number` | `500`, `0.5` | 정수·실수 구분 없음 (Java의 int/double 대신 하나) |
+| `boolean` | `true` | |
+| `string[]` | `['08:00']` | `Array<string>`과 같아요 |
+| `[number, number]` | `[120, 80]` | 튜플: 길이·자리 고정 (혈압처럼) |
+| `null` / `undefined` | | strict에서는 `string`에 `null`을 못 넣어요. 필요하면 `string \| null` |
+| `any` | | 검사를 **끄는** 타입. 쓰지 않는 게 원칙 |
+| `unknown` | | "아직 모름". **확인하기 전엔 못 씀** → 안전한 any |
+| `void` | | 함수가 돌려주는 값이 없음 |
+
+- `?.` (옵셔널 체이닝): 값이 `undefined`/`null`이면 멈추고 `undefined`를 돌려줘요. Java의 `Optional.map`을 짧게 쓴 느낌.
+- `??` (널 병합): 왼쪽이 `null`/`undefined`일 때만 오른쪽 값. (`||`는 `0`, `''`도 걸러서 다름)
+
+## 따라치기 `src/02-basic-types.ts`
+```ts
+// ── 1. 기본 타입: 변수 이름 뒤에 ": 타입" ──
+const name: string = '오메가3';
+const mg: number = 1000; // 정수·소수 구분 없이 number 하나
+const taken: boolean = false;
+
+// ── 2. 타입 추론: 값을 보고 TS가 알아서 붙여 줘요 ──
+let memo = '식후 30분'; // 마우스를 올리면 let memo: string
+// memo = 30;           // ❌ string 자리에 number
+
+const unit = 'mg'; // const는 바뀌지 않으니 타입이 'mg' 그 자체(리터럴 타입)
+
+// ── 3. 배열과 튜플 ──
+const times: string[] = ['08:00', '13:00', '19:00'];
+const bp: [number, number] = [120, 80]; // 튜플: 길이와 자리별 타입이 고정
+
+// ── 4. 함수: 매개변수에는 꼭, 반환은 추론에 맡겨도 됨 ──
+function totalPerDay(doseMg: number, count: number) {
+  return doseMg * count; // 반환 타입 number로 추론
+}
+const log = (msg: string): void => console.log(`[복용] ${msg}`);
+
+// 선택 매개변수(?)와 기본값
+function label(med: string, memo?: string) {
+  return memo ? `${med} (${memo})` : med; // memo는 string | undefined
+}
+
+// ── 5. any와 unknown ──
+const fromServer: unknown = JSON.parse('{"name":"비타민D"}');
+// fromServer.name;            // ❌ unknown은 확인 전엔 못 씀
+if (typeof fromServer === 'object' && fromServer !== null && 'name' in fromServer) {
+  console.log('서버 값:', fromServer.name); // 확인했으니 OK
+}
+
+// ── 6. null과 undefined (strict 모드) ──
+let nextDose: string | null = null; // "없음"을 직접 표현
+nextDose = '19:00';
+
+// ── 7. noUncheckedIndexedAccess: 배열 칸은 없을 수도 있다 ──
+const first = times[0]; // string | undefined
+console.log(first?.slice(0, 2)); // ?. 로 안전하게
+
+log(`${name} ${mg}${unit}, 하루 ${totalPerDay(mg, 1)}mg, 먹음: ${taken}`);
+log(label(name, memo));
+log(`혈압 ${bp[0]}/${bp[1]}, 다음 복용 ${nextDose}, 총 ${times.length}회`);
+```
+```bash
+cd /c/dev/pill-care/playground/ts
+node src/02-basic-types.ts
+npm run check
+```
+실행 결과:
+```
+서버 값: 비타민D
+08
+[복용] 오메가3 1000mg, 하루 1000mg, 먹음: false
+[복용] 오메가3 (식후 30분)
+[복용] 혈압 120/80, 다음 복용 19:00, 총 3회
+```
+그다음 `// ❌`가 붙은 줄의 `//`를 하나씩 지우고 `npm run check`로 에러 문구를 읽어 본 뒤 다시 주석 처리해요. VS Code에서 변수에 **마우스를 올리면** 추론된 타입이 보여요. `memo`, `unit`, `first`에 꼭 올려 보세요.
+
+## 직접 해보기
+- `function nextDoseTime(times: string[], now: string): string | undefined`를 만들어 보세요. `times`(정렬된 'HH:mm' 배열) 중 `now`보다 늦은 첫 시각을 돌려줘요. 문자열 `'09:00' < '13:00'` 비교가 되는 걸 이용하세요.
+- 반환 타입을 지우고 마우스를 올려서 TS가 같은 타입을 추론하는지 확인해요.
+
+## 자주 막히는 곳
+- **`Parameter 'x' implicitly has an 'any' type`**: 매개변수 타입을 안 적었어요. `strict`가 켜져 있어서 에러예요.
+- **`Object is possibly 'undefined'`** (`times[0].slice` 등): `noUncheckedIndexedAccess` 때문이에요. `?.`를 쓰거나 `if (first) {...}`로 확인하고 써요.
+- **`any`로 에러를 없애고 싶어짐**: 에러가 사라지는 게 아니라 검사가 꺼지는 거예요. 모르는 값은 `unknown`으로 받고 확인해서 좁혀요.
+
+## 체크포인트
+- [ ] 위 실행 결과가 똑같이 나오고 `npm run check` 통과
+- [ ] `memo`는 `string`, `unit`은 `'mg'`인 이유를 설명할 수 있다
+- [ ] `unknown` 값을 쓰기 전에 무엇을 해야 하는지 말할 수 있다
+- [ ] `nextDoseTime` 과제를 커밋했다 (`feat(playground): 기본 타입 연습`)
+
+## 링크 (2026-12-17 확인, TypeScript 7.0.2)
+- 핸드북 Everyday Types: https://www.typescriptlang.org/docs/handbook/2/everyday-types.html
+- 핸드북 The Basics: https://www.typescriptlang.org/docs/handbook/2/basic-types.html
+- strict 옵션 묶음: https://www.typescriptlang.org/tsconfig/#strict
+
+## 학습 기록 틀
+- **저장 파일**: `docs/study-log/2-typescript.md` (①에 이어서)
+- **파일 안 제목**: `### ② 기본 타입과 타입 추론`
+- 커밋 메시지 예: `docs: 2단계 ② 학습 기록`
+```markdown
+### ② 기본 타입과 타입 추론
+- 타입을 직접 적는 곳 / 추론에 맡기는 곳 (내 말로):
+- any와 unknown 차이:
+- 막혔던 점과 해결:
+```
