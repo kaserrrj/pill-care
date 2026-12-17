@@ -131,62 +131,88 @@ npm run check            # 아무 말 없으면 통과
 | `;` | 문장 끝. JS는 생략해도 되지만 이 저장소는 Prettier가 붙여 줘요 |
 | (`main` 없음) | 파일을 위에서 아래로 바로 실행해요. `public static void main`이 필요 없어요 |
 
-#### 기본 문법 더 보기 (`src/01-syntax.ts`, 선택)
-Java와 다른 부분만 모았어요. 따라 쳐서 실행해 보세요.
+#### TypeScript 타입 표기 기본 (`src/01-type-syntax.ts`)
+규칙은 하나예요. **이름 뒤에 `: 타입`**. 어디에 붙이는지만 익히면 돼요.
+
+| 붙이는 자리 | 모양 | 예 |
+|---|---|---|
+| 변수 | `이름: 타입` | `const doseMg: number = 500` |
+| 배열 | `타입[]` | `const times: string[]` |
+| 함수 매개변수 | `(이름: 타입)` | `function f(mg: number)` |
+| 함수 반환 | `(...): 타입` | `function f(): number`, 없으면 `: void` |
+| 선택 매개변수·속성 | `이름?: 타입` | `memo?: string` (없으면 `undefined`) |
+| 화살표 함수 | `(n: 타입): 타입 => ...` | `const double = (n: number): number => n * 2` |
+| 객체 | `{ 속성: 타입; ... }` | `{ name: string; doseMg: number }` |
+| 타입에 이름 붙이기 | `interface 이름 { }` / `type 이름 = ...` | 모듈 ③ |
+| A 또는 B | `A \| B` | `string \| null`, `'BEFORE_MEAL' \| 'AFTER_MEAL'` (모듈 ④) |
+| 타입 매개변수 | `이름<T>` | `Array<Medication>` (모듈 ⑤) |
+
+- **생략해도 되는 곳**: 값이 바로 있는 변수(`const memo = '식후'` → string으로 추론)와 기본값이 있는 매개변수(`count = 1`). 자세한 기준은 모듈 ②에서 다뤄요.
+- **꼭 적는 곳**: 함수 매개변수. 값이 없어서 TS가 추론할 수 없어요.
+- Java와 순서만 반대라고 생각하면 쉬워요. `String name` → `name: string`, `int f()` → `f(): number`.
+
 ```ts
-// 한 줄 주석
-/* 여러 줄
-   주석 */
+// TypeScript 타입 표기 한눈에 보기
+// 규칙은 하나: "이름 뒤에 콜론(:) + 타입". Java처럼 앞에 쓰지 않아요.
 
-// ── 변수: const(재할당 불가)를 기본으로, 바꿔야 할 때만 let ──
+// ── 1. 변수 ──  const 이름: 타입 = 값;
 const medName: string = '타이레놀';
-let count: number = 0;
-count = count + 1; // let이라 재할당 OK
-// medName = '게보린'; // ❌ const는 재할당 불가
+const doseMg: number = 500;
+const taken: boolean = false;
+const memo = '식후'; // 값이 있으면 타입 생략 가능 (TS가 string으로 추론)
 
-// ── 문자열: 백틱(`)이면 ${} 로 값 끼워 넣기 ──
-const msg = `${medName} ${count}번째 복용`;
+// ── 2. 배열 ──  타입[]
+const times: string[] = ['08:00', '20:00'];
 
-// ── 비교는 === (타입까지 같아야 true) ──
-console.log(1 === 1, '1' === '1');
-
-// ── 조건문·반복문은 Java와 거의 같음 ──
-const times = ['08:00', '13:00', '19:00'];
-for (const t of times) {
-  // for...of: 배열 값을 하나씩
-  if (t < '12:00') {
-    console.log(`${t} 오전`);
-  } else {
-    console.log(`${t} 오후`);
-  }
+// ── 3. 함수 ──  (매개변수: 타입): 반환타입
+function totalMg(mg: number, count: number): number {
+  return mg * count;
+}
+// 선택 매개변수는 이름 뒤에 ?   →  memo?: string
+// 기본값이 있으면 타입 생략 가능 →  count = 1
+function label(name: string, memo?: string, count = 1): string {
+  return `${name} ${count}정 ${memo ?? ''}`;
+}
+// 반환값이 없으면 void
+function printLabel(text: string): void {
+  console.log(text);
 }
 
-// ── 함수 두 가지 모양 ──
-function add(a: number, b: number): number {
-  return a + b;
-}
-const addArrow = (a: number, b: number): number => a + b; // 화살표 함수: 한 줄이면 return 생략
+// ── 4. 화살표 함수 ──  (매개변수: 타입): 반환타입 => 본문
+const double = (n: number): number => n * 2;
 
-// ── 객체: 클래스 없이 { } 로 바로 만듦 ──
-const med = { name: medName, doseMg: 500 };
-console.log(msg, add(1, 2), addArrow(3, 4), med.name, med['doseMg']);
+// ── 5. 객체 모양 ──  { 속성: 타입; 속성?: 타입 }
+const med: { name: string; doseMg: number; memo?: string } = { name: medName, doseMg };
+
+// ── 6. 타입에 이름 붙이기 ──  interface / type  (모듈 ③에서 자세히)
+interface Medication {
+  name: string;
+  doseMg: number;
+  memo?: string; // ? = 없어도 됨
+}
+const omega: Medication = { name: '오메가3', doseMg: 1000 };
+
+// ── 7. "A 또는 B" ──  A | B   (모듈 ④에서 자세히)
+type MealTiming = 'BEFORE_MEAL' | 'AFTER_MEAL';
+const timing: MealTiming = 'AFTER_MEAL';
+let nextDose: string | null = null; // 없을 수도 있으면 | null
+
+// ── 8. 타입을 매개변수로 ──  <T>   (모듈 ⑤에서 자세히)
+const meds: Array<Medication> = [omega]; // Medication[] 과 같음
+
+printLabel(label(med.name, memo, 2));
+console.log(totalMg(doseMg, 2), double(3), times.length, taken, timing, meds.length, nextDose);
 ```
 ```bash
-node src/01-syntax.ts
+node src/01-type-syntax.ts
+npm run check
 ```
 실행 결과:
 ```
-true true
-08:00 오전
-13:00 오후
-19:00 오후
-타이레놀 1번째 복용 3 7 타이레놀 500
+타이레놀 2정 식후
+1000 6 2 false AFTER_MEAL 1 null
 ```
-- `var`도 있지만 옛 문법이라 쓰지 않아요. **`const` 기본, 필요할 때만 `let`**.
-- `==`는 타입을 바꿔서 비교해요(`1 == '1'`이 true). 항상 `===`, `!==`를 써요.
-- `for (const t of times)`: Java의 `for (String t : times)`. (`for...in`은 인덱스·키를 돌아서 배열엔 안 써요.)
-- 화살표 함수 `(a, b) => a + b`는 Java 람다 `(a, b) -> a + b`와 같은 모양이에요. 3단계 React에서 아주 많이 써요.
-- 문법 전체를 차근차근 보고 싶으면 [MDN JavaScript 안내서(한국어)](https://developer.mozilla.org/ko/docs/Web/JavaScript/Guide)의 "문법과 자료형", "루프와 반복", "함수"만 먼저 보면 충분해요.
+`const doseMg: number = '오백'`처럼 일부러 틀려 보고 `npm run check`가 뭐라고 하는지도 확인해 보세요.
 
 ### 3) 타입이 지워지는 걸 눈으로 보기
 `src/01-hello.ts`의 `timesPerDay` 줄(3번째 줄)을 일부러 틀리게 바꿔요.
