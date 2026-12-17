@@ -1,0 +1,30 @@
+# ===== 비밀값: 절대 커밋 금지 =====
+.env
+.env.*
+# 견본 파일은 예외로 커밋
+!.env.example
+
+# ===== Node (frontend, app) =====
+node_modules/
+dist/
+build/
+.expo/
+npm-debug.log*
+
+# ===== Java (backend) =====
+backend/**/build/
+backend/**/target/
+.gradle/
+*.class
+
+# ===== IDE =====
+.idea/
+*.iml
+.vscode/*
+# 편집기 공용 설정은 커밋
+!.vscode/settings.json
+!.vscode/extensions.json
+
+# ===== OS =====
+Thumbs.db
+.DS_Store
