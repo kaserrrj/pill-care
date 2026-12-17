@@ -117,20 +117,6 @@ node src/01-hello.ts     # 타이레놀은(는) 하루 3번 먹어요.
 npm run check            # 아무 말 없으면 통과
 ```
 
-#### 01-hello.ts 한 줄씩 읽기
-| 코드 | 뜻 |
-|---|---|
-| `// ...` | 한 줄 주석 (Java와 같음) |
-| `const medName` | 변수 선언. `const`는 다시 대입할 수 없는 변수(Java `final`) |
-| `: string` | **TS 문법**: 변수 이름 **뒤에** 타입. Java는 `String medName`처럼 앞에 쓰죠 |
-| `'타이레놀'` | 문자열. 작은따옴표·큰따옴표 둘 다 문자열이에요(JS엔 `char`가 없어요). 이 저장소는 Prettier 설정상 작은따옴표 |
-| `number` | 숫자 타입은 하나뿐 (int·long·double 구분 없음) |
-| `function describe(name: string, times: number): string` | 함수 선언. 매개변수도 `이름: 타입`, 반환 타입은 괄호 **뒤에** `: string`. 클래스 없이 파일에 바로 함수를 둬요 |
-| `` `${name}은(는) ...` `` | 템플릿 문자열. **백틱(`)** 으로 감싸고 `${}` 안에 값을 넣어요(`String.format` 대신) |
-| `console.log(...)` | 출력 (`System.out.println`). 인자를 여러 개 주면 띄어서 출력 |
-| `;` | 문장 끝. JS는 생략해도 되지만 이 저장소는 Prettier가 붙여 줘요 |
-| (`main` 없음) | 파일을 위에서 아래로 바로 실행해요. `public static void main`이 필요 없어요 |
-
 #### 자주 쓰는 타입 (Java와 대응)
 | TS 타입 | 값 예 | Java로 치면 | 메모 |
 |---|---|---|---|
