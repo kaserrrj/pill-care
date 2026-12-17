@@ -1,0 +1,9 @@
+{
+  // 저장할 때 Prettier로 자동 정리
+  "editor.formatOnSave": true,
+  "editor.defaultFormatter": "esbenp.prettier-vscode",
+  // 저장할 때 ESLint가 고칠 수 있는 건 자동 수정
+  "editor.codeActionsOnSave": { "source.fixAll.eslint": "explicit" },
+  // 줄바꿈 LF로 통일 (.gitattributes와 맞춤)
+  "files.eol": "\n"
+}
