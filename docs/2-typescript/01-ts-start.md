@@ -155,6 +155,8 @@ git push
 - **`npm` 명령을 못 찾음**: 1단계 ②처럼 nvm으로 깐 뒤 VS Code를 다시 열어야 PATH가 바뀌어요.
 - **`node src/01-hello.ts`가 `ERR_UNKNOWN_FILE_EXTENSION`**: Node 버전이 낮은 거예요. `node -v`가 v26인지 확인.
 - **편집기 빨간 줄과 `npm run check` 결과가 다름**: VS Code에 들어 있는 TS 버전과 프로젝트의 TS 7이 다를 수 있어요. 판단은 **터미널의 `npm run check` 결과**를 기준으로 해요.
+- **`npm tsc -v`가 `11.x.x`를 보여 줌**: 그건 npm 자신의 버전이에요. 설치된 도구 실행은 `npx tsc -v`예요.
+- **저장소 루트(`/c/dev/pill-care`)에서 `npm install`을 함**: 루트에 `package.json`, `package-lock.json`, `node_modules/`가 생겨요. 셋 다 지우고 `cd playground/ts` 한 뒤 다시 설치해요. 터미널 프롬프트의 경로를 꼭 확인해요.
 - **`git status`에 `node_modules/`가 보임**: 루트 `.gitignore`에 `node_modules/`가 있는지 확인(1단계 ①에서 넣었어요).
 
 ## 체크포인트
