@@ -107,7 +107,7 @@ select * from hello;
 ```
 > Git Bash에서 `-it`가 에러 나면 앞에 `winpty`를 붙이거나 PowerShell에서 실행하세요.
 
-**Redis 접속**
+**Redis 접속** (터미널로 먼저 확인. GUI는 6-2번 Redis Insight)
 ```bash
 docker exec -it pill-redis redis-cli -a 내REDIS비밀번호 --no-auth-warning
 ```
@@ -130,6 +130,7 @@ docker exec -it pill-postgres psql -U pill -d pillcare -c "select * from hello;"
 > `docker compose down -v` 는 **볼륨까지 삭제**해요. DB를 초기화하고 싶을 때만 쓰세요.
 
 ### 6. DBeaver로 PostgreSQL 접속 (앞으로 DB는 이걸로 봐요)
+
 psql은 컨테이너 안에서 빠르게 확인할 때, **DBeaver**는 표·스키마를 눈으로 보고 SQL을 편하게 짤 때 써요. 실무의 DB 툴(Toad, Orange 등)과 같은 역할이에요.
 
 **설치** (PowerShell 관리자)
@@ -164,7 +165,34 @@ winget install -e --id DBeaver.DBeaver.Community   # 무료 오픈소스 버전
   ```
 - 다시 psql로 `select * from hello;` 하면 판콜이 보여요. 같은 DB를 두 도구로 보고 있는 거예요.
 
-**Redis는?** DBeaver 무료 버전은 Redis를 지원하지 않아요. Redis는 위 4번의 `redis-cli`로 확인해요.
+### 6-2. Redis Insight로 Redis 접속
+DBeaver 무료 버전은 Redis를 지원하지 않아서, Redis는 Redis 공식 GUI인 **Redis Insight**(무료)로 봐요.
+
+**설치** (PowerShell 관리자)
+```powershell
+winget install -e --id Redis.RedisInsight
+# ID를 못 찾는다고 나오면: winget search redisinsight 로 확인
+```
+
+**연결 만들기**
+1. Redis Insight 실행 → 약관·개인정보 화면에서 **분석(Analytics) 수집은 꺼도 돼요** → 동의 후 시작
+2. **+ Add Redis database** (또는 Add connection details manually)
+3. 입력 (값은 내 `.env` 기준)
+   | 항목 | 값 |
+   |---|---|
+   | Host | `localhost` |
+   | Port | `6379` |
+   | Database Alias | `pill-care (docker)` |
+   | Username | `default` (비워 둬도 됨. `--requirepass`는 default 사용자 비밀번호예요) |
+   | Password | `.env`의 `REDIS_PASSWORD` |
+4. **Test Connection** → 성공하면 **Add Redis Database**
+
+**키 보기**
+- 목록에서 연결 클릭 → **Browser** 화면에 4번에서 넣은 `drug:1` 키가 보여요. 클릭하면 오른쪽에 값(`타이레놀`)과 **TTL**이 나와요(없으면 No limit).
+- **+ Key**로 `today:taken` 키를 만들고 TTL에 `30` 입력 → 새로고침하며 줄어들다 사라지는지 보세요.
+- 아래쪽 **Workbench**(또는 CLI) 탭에서 `PING`, `GET drug:1` 같은 명령을 바로 칠 수 있어요.
+
+> 참고: 터미널로 빠르게 볼 땐 4번처럼 `docker exec -it pill-redis redis-cli -a 비밀번호 --no-auth-warning`도 그대로 쓸 수 있어요.
 
 ### 7. 커밋
 ```bash
@@ -181,7 +209,8 @@ git push
 
 ## 체크포인트
 - [ ] `docker compose ps`에서 postgres가 healthy
-- [ ] DBeaver로 `hello` 테이블 데이터가 보이고, redis-cli 접속이 된다
+- [ ] DBeaver로 `hello` 테이블 데이터가 보인다
+- [ ] Redis Insight에서 `drug:1` 키와 TTL이 보인다
 - [ ] down 후 up해도 데이터가 남아 있다
 - [ ] GitHub에 `compose.yaml`, `.env.example`만 있고 `.env`는 없다
 
@@ -195,6 +224,7 @@ git push
 - Redis 공식 이미지: https://hub.docker.com/_/redis
 - PostgreSQL 18 문서: https://www.postgresql.org/docs/18/
 - DBeaver 문서(연결 만들기): https://dbeaver.com/docs/dbeaver/Create-Connection/
+- Redis Insight 문서: https://redis.io/docs/latest/develop/tools/insight/
 - Redis 명령어: https://redis.io/docs/latest/commands/
 
 ## 학습 기록 틀
