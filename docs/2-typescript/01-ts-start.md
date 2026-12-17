@@ -117,6 +117,77 @@ node src/01-hello.ts     # 타이레놀은(는) 하루 3번 먹어요.
 npm run check            # 아무 말 없으면 통과
 ```
 
+#### 01-hello.ts 한 줄씩 읽기
+| 코드 | 뜻 |
+|---|---|
+| `// ...` | 한 줄 주석 (Java와 같음) |
+| `const medName` | 변수 선언. `const`는 다시 대입할 수 없는 변수(Java `final`) |
+| `: string` | **TS 문법**: 변수 이름 **뒤에** 타입. Java는 `String medName`처럼 앞에 쓰죠 |
+| `'타이레놀'` | 문자열. 작은따옴표·큰따옴표 둘 다 문자열이에요(JS엔 `char`가 없어요). 이 저장소는 Prettier 설정상 작은따옴표 |
+| `number` | 숫자 타입은 하나뿐 (int·long·double 구분 없음) |
+| `function describe(name: string, times: number): string` | 함수 선언. 매개변수도 `이름: 타입`, 반환 타입은 괄호 **뒤에** `: string`. 클래스 없이 파일에 바로 함수를 둬요 |
+| `` `${name}은(는) ...` `` | 템플릿 문자열. **백틱(`)** 으로 감싸고 `${}` 안에 값을 넣어요(`String.format` 대신) |
+| `console.log(...)` | 출력 (`System.out.println`). 인자를 여러 개 주면 띄어서 출력 |
+| `;` | 문장 끝. JS는 생략해도 되지만 이 저장소는 Prettier가 붙여 줘요 |
+| (`main` 없음) | 파일을 위에서 아래로 바로 실행해요. `public static void main`이 필요 없어요 |
+
+#### 기본 문법 더 보기 (`src/01-syntax.ts`, 선택)
+Java와 다른 부분만 모았어요. 따라 쳐서 실행해 보세요.
+```ts
+// 한 줄 주석
+/* 여러 줄
+   주석 */
+
+// ── 변수: const(재할당 불가)를 기본으로, 바꿔야 할 때만 let ──
+const medName: string = '타이레놀';
+let count: number = 0;
+count = count + 1; // let이라 재할당 OK
+// medName = '게보린'; // ❌ const는 재할당 불가
+
+// ── 문자열: 백틱(`)이면 ${} 로 값 끼워 넣기 ──
+const msg = `${medName} ${count}번째 복용`;
+
+// ── 비교는 === (타입까지 같아야 true) ──
+console.log(1 === 1, '1' === '1');
+
+// ── 조건문·반복문은 Java와 거의 같음 ──
+const times = ['08:00', '13:00', '19:00'];
+for (const t of times) {
+  // for...of: 배열 값을 하나씩
+  if (t < '12:00') {
+    console.log(`${t} 오전`);
+  } else {
+    console.log(`${t} 오후`);
+  }
+}
+
+// ── 함수 두 가지 모양 ──
+function add(a: number, b: number): number {
+  return a + b;
+}
+const addArrow = (a: number, b: number): number => a + b; // 화살표 함수: 한 줄이면 return 생략
+
+// ── 객체: 클래스 없이 { } 로 바로 만듦 ──
+const med = { name: medName, doseMg: 500 };
+console.log(msg, add(1, 2), addArrow(3, 4), med.name, med['doseMg']);
+```
+```bash
+node src/01-syntax.ts
+```
+실행 결과:
+```
+true true
+08:00 오전
+13:00 오후
+19:00 오후
+타이레놀 1번째 복용 3 7 타이레놀 500
+```
+- `var`도 있지만 옛 문법이라 쓰지 않아요. **`const` 기본, 필요할 때만 `let`**.
+- `==`는 타입을 바꿔서 비교해요(`1 == '1'`이 true). 항상 `===`, `!==`를 써요.
+- `for (const t of times)`: Java의 `for (String t : times)`. (`for...in`은 인덱스·키를 돌아서 배열엔 안 써요.)
+- 화살표 함수 `(a, b) => a + b`는 Java 람다 `(a, b) -> a + b`와 같은 모양이에요. 3단계 React에서 아주 많이 써요.
+- 문법 전체를 차근차근 보고 싶으면 [MDN JavaScript 안내서(한국어)](https://developer.mozilla.org/ko/docs/Web/JavaScript/Guide)의 "문법과 자료형", "루프와 반복", "함수"만 먼저 보면 충분해요.
+
 ### 3) 타입이 지워지는 걸 눈으로 보기
 `src/01-hello.ts`의 `timesPerDay` 줄(3번째 줄)을 일부러 틀리게 바꿔요.
 ```ts
