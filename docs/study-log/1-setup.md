@@ -14,3 +14,14 @@
 - 막혔던 점과 해결: - nvm 명령 인식 안 됨 → 설치 전에 연 터미널이라 PATH가 안 바뀜. 터미널·VS Code 재시작
   - PowerShell에서 npm 실행 막힘 → 실행 정책. Set-ExecutionPolicy -Scope CurrentUser RemoteSigned
   - code 명령 못 찾음 → VS Code 재시작으로 해결
+
+### ③ 저장소 구조
+
+- 폴더를 이렇게 나눈 이유 (내 말로): 모노레포방식으로 관리하기 쉽게 하려고 나눔
+- 빈 폴더에 .gitkeep을 넣는 이유: 빈폴더는 git에 안올라감으로 관례적인 파일명 하나 추가
+
+### ④ DB와 Redis
+
+- 이미지 / 컨테이너 / 볼륨 차이 (내 말로): 이미지는 db나 redis같은 설치된상태 컨테이너는 이미지를 실행중인 프로그램 볼륨은 컨테이너가 밖에 둔 저장공간 컨테이너를 지워도 남음
+- .env와 .env.example을 나눈 이유: env는 민감정보라 공개저장소에 올라가면 안됨
+- 막혔던 점과 해결: Docker 설치 시 "Virtual Machine Platform" 꺼짐 → 관리자 PowerShell에서 wsl --install 후 재부팅

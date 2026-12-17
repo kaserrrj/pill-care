@@ -1,0 +1,35 @@
+# docker compose up -d 하면 이 파일과 같은 폴더의 .env 값을 ${...}에 채워 넣어요
+services:
+  postgres:
+    image: postgres:18 # 공식 이미지, 메이저 버전 고정 (18.x 최신 패치)
+    container_name: pill-postgres
+    environment: # 처음 만들 때 이 계정·DB를 자동 생성
+      POSTGRES_USER: ${POSTGRES_USER}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
+      POSTGRES_DB: ${POSTGRES_DB}
+    ports:
+      - '5432:5432' # 내PC포트:컨테이너포트 → localhost:5432로 접속
+    volumes:
+      # 18부터 데이터 위치가 /var/lib/postgresql/18/docker 로 바뀌어서
+      # 상위 폴더 /var/lib/postgresql 을 볼륨으로 잡아요 (17 이하 예제와 다른 점)
+      - pg-data:/var/lib/postgresql
+    healthcheck: # DB가 접속 받을 준비가 됐는지 주기적으로 확인
+      # $$ = compose가 치환하지 않고 컨테이너 안의 환경변수로 넘김
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+
+  redis:
+    image: redis:8
+    container_name: pill-redis
+    # 비밀번호 없이는 접속 불가
+    command: ['redis-server', '--requirepass', '${REDIS_PASSWORD}']
+    ports:
+      - '6379:6379'
+    volumes:
+      - redis-data:/data
+
+volumes: # 이름 붙은 볼륨: 컨테이너를 지워도 데이터 유지
+  pg-data:
+  redis-data:
