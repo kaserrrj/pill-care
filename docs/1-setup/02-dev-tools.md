@@ -3,7 +3,7 @@
 > 이 모듈을 먼저 끝내 두면, 이후 모듈 ③④는 전부 VS Code(편집 + 터미널)와 Fork로 진행해요.
 
 ## 목표
-Node(nvm), VS Code + ESLint·Prettier, JDK 21, IntelliJ, Bruno 설치하고 하나씩 동작 확인
+Node(nvm), JDK 21, VS Code + 확장(ESLint·Prettier, Java·Spring), Bruno 설치하고 하나씩 동작 확인. 웹·앱·백엔드를 **전부 VS Code 하나로** 개발해요.
 
 ## 해설
 | 도구 | 하는 일 | Java 쪽으로 치면 |
@@ -12,7 +12,9 @@ Node(nvm), VS Code + ESLint·Prettier, JDK 21, IntelliJ, Bruno 설치하고 하�
 | npm | 라이브러리 설치·관리 (Node에 포함) | Maven/Gradle 의존성 관리 |
 | nvm | Node 버전을 여러 개 깔고 바꿔 쓰기 | SDKMAN, 여러 JDK 전환 |
 | ESLint | 코드의 실수·나쁜 패턴 검사 | Checkstyle, SonarLint |
-| Prettier | 코드 모양(들여쓰기, 따옴표) 자동 정리 | IntelliJ 자동 포맷 |
+| Prettier | 코드 모양(들여쓰기, 따옴표) 자동 정리 | IDE 자동 포맷 |
+| Extension Pack for Java | VS Code에서 Java 자동완성·디버깅·Gradle/Maven·JUnit 실행 | IDE의 Java 지원 |
+| Spring Boot Extension Pack | Spring Boot 프로젝트 생성(Initializr), application.yml 자동완성, 실행 중인 앱 관리 | IDE의 Spring 지원 |
 | Bruno | API 요청 보내보기. 요청을 **파일로** 저장해서 Git에 같이 커밋 가능 | Postman |
 
 **왜 nvm으로 Node를 까나**: 프로젝트마다 요구하는 Node 버전이 달라요. 처음부터 nvm으로 깔면 나중에 버전 바꿀 때 지우고 다시 깔 필요가 없어요.
@@ -27,7 +29,6 @@ Node(nvm), VS Code + ESLint·Prettier, JDK 21, IntelliJ, Bruno 설치하고 하�
 winget install -e --id CoreyButler.NVMforWindows      # nvm (Windows판)
 winget install -e --id Microsoft.VisualStudioCode
 winget install -e --id EclipseAdoptium.Temurin.21.JDK # 무료 OpenJDK 21 배포판
-winget install -e --id JetBrains.Toolbox              # IntelliJ 설치·업데이트 관리 앱
 winget install -e --id Bruno.Bruno
 ```
 > ID를 못 찾는다고 나오면 `winget search 이름`으로 정확한 ID를 확인하세요.
@@ -50,12 +51,9 @@ java -version          # openjdk version "21.x.x" ... Temurin
 echo $env:JAVA_HOME    # 비어 있으면 아래처럼 설정
 ```
 JAVA_HOME이 비어 있으면: 시작 → "시스템 환경 변수 편집" → 환경 변수 → 시스템 변수 새로 만들기 → `JAVA_HOME` = `C:\Program Files\Eclipse Adoptium\jdk-21...` (실제 폴더명).
-Spring Boot 4.x도 Java 17 이상이면 돼서 21이면 충분해요.
+Spring Boot 4.x도 Java 17 이상이면 돼서 21이면 충분해요. VS Code의 Java 확장도 이 JDK를 써요.
 
-### 4. IntelliJ
-Toolbox 실행 → **IntelliJ IDEA** 설치. 2025.3부터 Community/Ultimate가 하나로 합쳐졌고, 구독 없이도 Java·Spring 기본 개발은 무료로 돼요(일부 고급 기능은 체험판 후 유료). 실행해서 첫 화면이 나오면 OK. 백엔드 단계 전까지는 더 할 게 없어요.
-
-### 5. VS Code 확장과 공용 설정
+### 4. VS Code 확장과 공용 설정
 VS Code 실행 → `파일 → 폴더 열기` → `C:\dev\pill-care`.
 
 **터미널을 Git Bash로**: 앞으로 VS Code 안의 터미널(Ctrl+`)에서 명령을 쳐요. `Ctrl+Shift+P` → `Terminal: Select Default Profile` → **Git Bash** 선택. 새 터미널을 열면 Git Bash가 떠요. (winget, nvm처럼 관리자 권한이 필요한 명령만 PowerShell 관리자 창에서 해요)
@@ -64,7 +62,12 @@ VS Code 실행 → `파일 → 폴더 열기` → `C:\dev\pill-care`.
 ```bash
 code --install-extension dbaeumer.vscode-eslint
 code --install-extension esbenp.prettier-vscode
+# Java·Spring (5단계 백엔드용). Java 팩 안에 언어 지원, 디버거, 테스트 실행, Maven·Gradle 지원이 들어 있어요
+code --install-extension vscjava.vscode-java-pack
+code --install-extension vmware.vscode-boot-dev-pack
 ```
+> Java 확장이 JDK를 못 찾으면 오른쪽 아래에 알림이 떠요. 3번에서 JAVA_HOME을 설정했다면 VS Code를 껐다 켜면 돼요. `Ctrl+Shift+P` → `Java: Configure Java Runtime`에서 21이 보이면 정상이에요.
+> Spring 프로젝트 만들기는 5단계에서 `Ctrl+Shift+P` → `Spring Initializr: Create a Gradle Project`로 해요. 지금은 설치만.
 `.vscode/settings.json` 만들기 (저장소에 커밋해서 어느 PC에서든 같은 설정):
 ```jsonc
 {
@@ -89,7 +92,7 @@ code --install-extension esbenp.prettier-vscode
 
 **동작 확인**: `test.js`를 만들고 `const a = "hi"   ;` 처럼 엉망으로 쓴 뒤 저장 → `const a = 'hi';`로 바뀌면 Prettier 동작. 확인 후 파일 삭제.
 
-### 6. Bruno로 첫 요청
+### 5. Bruno로 첫 요청
 1. Bruno 실행 → **Create Collection** → 이름 `pill-care`, 위치 `C:\dev\pill-care\bruno`
 2. **New Request** → 이름 `github-zen`, GET `https://api.github.com/zen` → 보내기(Ctrl+Enter)
 3. 오른쪽에 짧은 영어 문장이 오면 성공
@@ -105,16 +108,17 @@ git push
 ## 체크포인트
 - [ ] `node -v` → v26.x, `java -version` → 21.x
 - [ ] VS Code에서 저장하면 Prettier가 따옴표를 바꿔 준다
-- [ ] IntelliJ가 실행된다
+- [ ] VS Code `Java: Configure Java Runtime` 화면에 JDK 21이 보인다
 - [ ] Bruno 요청 파일이 GitHub에 올라가 있다
 
 ## 사용 버전과 링크 (2026-12-17 확인)
-- Node.js v26.15.0 LTS (nodejs.org/dist 기준), nvm-windows 최신, Temurin JDK 21, IntelliJ IDEA 최신, Bruno 최신
+- Node.js v26.15.0 LTS (nodejs.org/dist 기준), nvm-windows 최신, Temurin JDK 21, VS Code 최신, Bruno 최신
 - Node 릴리스 일정: https://nodejs.org/ko/about/previous-releases
 - nvm-windows: https://github.com/coreybutler/nvm-windows
 - winget: https://learn.microsoft.com/ko-kr/windows/package-manager/winget/
 - Temurin: https://adoptium.net/
-- IntelliJ IDEA: https://www.jetbrains.com/idea/download/
+- VS Code에서 Java: https://code.visualstudio.com/docs/java/java-tutorial
+- VS Code에서 Spring Boot: https://code.visualstudio.com/docs/java/java-spring-boot
 - VS Code 문서: https://code.visualstudio.com/docs
 - ESLint 확장: https://marketplace.visualstudio.com/items?itemName=dbaeumer.vscode-eslint
 - Prettier: https://prettier.io/docs/
@@ -123,7 +127,7 @@ git push
 ## 학습 기록 틀
 ```markdown
 ### ③ 개발 도구
-- 설치한 버전: node / java / IntelliJ
+- 설치한 버전: node / java / VS Code
 - nvm을 쓰는 이유 (내 말로):
 - ESLint와 Prettier 차이:
 - 막혔던 점과 해결:
