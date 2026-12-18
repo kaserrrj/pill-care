@@ -195,6 +195,36 @@ console.log(fmt(m2), t, bp, none, s);
 - `memo?: string` 선택 속성 → 실제 타입은 `string | undefined`
 - `readonly id: number` → 만든 뒤 재할당 불가 (Java의 `final` 필드 느낌, 단 컴파일 때만 검사)
 
+### 인덱스 시그니처: 키를 미리 모르는 객체
+```ts
+const stock: { [medName: string]: number } = { 타이레놀: 10 }; // "어떤 string 키든 값은 number"
+const g = stock['게보린'];   // 타입: number | undefined (noUncheckedIndexedAccess)
+console.log(g, g ?? 0);     // undefined 0
+```
+- `[medName: string]: number`의 `medName`은 설명용 이름일 뿐이에요(아무 이름이나 OK). `Record<string, number>`와 같은 뜻이에요(모듈 ⑤⑥).
+- **없는 키를 읽으면 에러가 아니라 `undefined`** 가 나와요(Java `Map.get`이 null을 주는 것과 같아요). 그래서 tsconfig의 `noUncheckedIndexedAccess`가 결과 타입에 `| undefined`를 붙여 확인을 강제해요.
+- 키가 있는지 확인: `'게보린' in stock`, 키 목록: `Object.keys(stock)`.
+- 키가 정해져 있으면(`'MON' | 'TUE' ...`) 인덱스 시그니처 대신 `Record<Weekday, number>`처럼 좁혀요. 그러면 빠진 키도 잡아 줘요.
+
+### 이름 짓기 관례
+| 대상 | 규칙 | 예 |
+|---|---|---|
+| interface, type | PascalCase | `Medication`, `DoseSchedule` |
+| 변수, 함수, 속성 | camelCase | `doseMg`, `printName` |
+| 바뀌지 않는 설정 상수 | UPPER_SNAKE_CASE | `MAX_DOSE_MG` |
+| 리터럴 값(서버와 맞출 값) | UPPER_SNAKE_CASE 문자열 | `'AFTER_MEAL'` |
+| 파일 | kebab-case 또는 camelCase, 프로젝트 안에서 통일 | `medication.ts` |
+
+- C#처럼 `IMedication`(I 접두사)은 TS에서는 쓰지 않는 게 관례예요.
+- DB 컬럼은 `dose_mg`(snake_case)라 이름이 달라요. 변환은 백엔드 단계에서 JSON 직렬화가 맡아요.
+
+### 날짜는 문자열로
+이 프로젝트 타입에서 날짜·시각은 `Date`가 아니라 **문자열**로 둬요.
+- 날짜만: `'2026-12-22'` (`YYYY-MM-DD`), 시각만: `'08:00'` (`HH:mm`)
+- 날짜+시각: ISO 형식 `'2026-12-22T08:00:00+09:00'`
+- 이유: 서버와 JSON으로 주고받으면 `Date`는 어차피 문자열이 돼요(`JSON.stringify`). 타입을 `Date`로 두면 실제로는 문자열이 들어와 있는데 타입만 Date인 거짓말이 생겨요. 계산이 필요할 때만 `new Date(문자열)`로 바꿔 써요.
+- 같은 형식의 문자열은 **사전 순 비교가 시간 순 비교**예요(`'08:00' < '13:00'`). 모듈 ②의 과제가 이걸 써요.
+
 ## 따라치기 `src/03-object-types.ts`
 ```ts
 // ── 1. interface: 객체의 "모양"에 이름 붙이기 ──

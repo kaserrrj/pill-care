@@ -25,6 +25,8 @@ flowchart LR
 - 타입 검사(`tsc`)와 실행(`node`)은 **별개의 길**이에요. 타입 에러가 있어도 타입을 지운 JS는 돌아가요. 그래서 "검사를 통과한 뒤 실행"을 습관으로 만들어야 해요.
 - 실행 중에는 타입 정보가 없어요. "이 값이 정말 숫자인지"를 실행 중에 확인하려면 `typeof` 같은 JS 코드를 직접 써야 해요(모듈 ②④에서).
 
+- 그래서 **타입을 값처럼 쓸 수 없어요.** `console.log(Medication)`은 `'Medication' only refers to a type, but is being used as a value here` 에러예요. 실행 중에 `typeof 값`을 찍어 봐도 `'object'`, `'string'` 같은 **JS 기본 분류**만 나오고 `Medication` 같은 TS 타입 이름은 안 나와요.
+
 Java와 비교하면: Java도 제네릭 타입은 컴파일 후 지워지지만(타입 소거), 클래스 정보는 실행 중에도 남아 있죠(`instanceof`, 리플렉션). TS는 **모든** 타입이 지워진다고 생각하면 돼요.
 
 ## 해설

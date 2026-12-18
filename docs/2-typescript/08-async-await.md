@@ -39,6 +39,11 @@ Promise.all      getMedications ████████
 | 일부 실패해도 나머지는 살리기 | `Promise.allSettled` (결과마다 `status` 확인) |
 | 제일 먼저 끝난 것 하나 | `Promise.race` / `Promise.any` |
 
+타입 표기:
+- `async function f(): Promise<Medication[]>`: async 함수의 반환 타입은 **항상 `Promise<...>`** 로 적어요. 함수 안에서는 `Medication[]`을 return 하지만, 호출한 쪽이 받는 건 Promise예요.
+- `const meds = await getMedications()` → `meds`는 `Medication[]`. **`await`가 Promise 껍데기를 벗겨 줘요.**
+- `await`는 `async` 함수 안(또는 ES 모듈 최상위)에서만 쓸 수 있어요.
+
 에러 처리 원칙:
 - `catch (e: unknown)`: 무엇이 던져질지 모르니 `instanceof`로 좁혀요.
 - **예상한 실패**(404, 입력 오류)는 처리해서 사용자에게 안내하고, **예상 못 한 실패**는 `throw e`로 다시 던져요. 다 삼키면 버그가 조용히 숨어요(Java에서 `catch (Exception e) {}`가 나쁜 것과 같아요).

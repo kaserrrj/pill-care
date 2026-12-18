@@ -2,7 +2,7 @@
 
 ## 목표
 - "A 또는 B" 타입(유니온)을 만들고, 코드 흐름으로 **좁혀서** 안전하게 쓸 수 있다
-- 판별 유니온으로 복용 스케줄(매일 / 요일 / N시간마다)을 표현한다
+- 판별 유니온으로 "종류마다 모양이 다른 값"(예: 복용 스케줄)을 표현한다
 - `never`로 "빠뜨린 경우"를 컴파일 때 잡는다
 
 ## 건너뛰기 체크
@@ -23,6 +23,30 @@ flowchart TD
 - 모든 후보를 다 지우면 남는 타입이 `never`(있을 수 없는 값)예요. `default`에서 `never`에 넣어 보면 빠뜨린 경우가 있을 때 에러가 나요.
 
 ## 해설
+### 좁히는 도구 정리
+| 도구 | 언제 | 예 |
+|---|---|---|
+| `typeof x === '...'` | 기본 타입 구분 | `'string'`, `'number'`, `'boolean'`, `'undefined'`, `'function'`, `'object'` |
+| `x === null`, `x !== undefined` | 없음 제외 | `if (count !== null)` |
+| `'속성' in x` | 객체 모양 구분 | `'ml' in x` |
+| `x.kind === '...'` | 판별 유니온 | `s.kind === 'DAILY'` |
+| `x instanceof 클래스` | 클래스 인스턴스 | `e instanceof Error` |
+| `Array.isArray(x)` | 배열 | `typeof []`은 `'object'`라 이걸 써요 |
+
+함정 두 가지:
+- `typeof null`은 `'object'`예요(JS의 오래된 버그). null은 `=== null`로 확인해요.
+- `if (count)`처럼 **참·거짓으로 좁히면 `0`과 `''`도 걸러져요.** 남은 알약이 0개인데 "정보 없음"이 나오는 버그가 흔해요. null만 빼려면 `if (count !== null)`처럼 명시해요.
+```ts
+function showCount(count: number | null) {
+  if (count) return `${count}개`;    // showCount(0) → '정보 없음' ❗
+  return '정보 없음';
+}
+function showCount2(count: number | null) {
+  if (count !== null) return `${count}개`; // showCount2(0) → '0개' ✅
+  return '정보 없음';
+}
+```
+
 ### 리터럴 유니온 vs enum
 TS에도 `enum`이 있지만 이 프로젝트는 **리터럴 유니온**을 써요.
 - `'BEFORE_MEAL' | 'AFTER_MEAL'`은 타입만 있어서 실행 때 지워져요. JSON에 그대로 문자열로 들어가니 서버(Spring의 enum 이름)와 맞추기도 쉬워요.
@@ -113,11 +137,12 @@ ANYTIME
 ```
 `npm run check` → `default`의 `const unreachable: never = s;`에서 에러가 나요. "AS_NEEDED를 처리 안 했다"는 뜻이에요. `case 'AS_NEEDED': return '필요할 때';`를 추가하면 에러가 사라져요.
 
-## 직접 해보기: 복용 스케줄 초안 (`src/04-schedule-draft.ts`)
-- `type MealTiming`(식전·식후·상관없음, 필요하면 '취침 전'도)을 정의해요.
-- `DoseSchedule` 판별 유니온을 내 앱에 맞게 설계해요. 위 예시를 시작점으로, 각 경우에 `mealTiming`을 넣을지 생각해 봐요.
-- `function timesOn(s: DoseSchedule, weekday: number): string[]` : 그 요일에 먹을 시각 목록. (INTERVAL은 '00:00'부터 everyHours 간격으로 계산해 봐요.)
-- `never` 검사를 꼭 넣어요.
+## 직접 해보기: 유니온·좁히기 연습 (`src/04-practice.ts`)
+문법 연습이에요. 실제 필드는 3단계 설계에서 정해요.
+- 알림 종류를 판별 유니온으로 만들어 보기: `kind`가 `'DOSE'`(약 이름·시각), `'REFILL'`(남은 개수), `'NOTICE'`(문구) 셋 중 하나. 각 경우 필드는 자유
+- `function message(n: 알림타입): string`을 `switch`로 만들고 `default`에 `never` 검사 넣기 → 종류를 하나 추가해서 에러가 나는지 확인
+- 위 따라치기의 `DoseSchedule`을 그대로 써서 `function timesOn(s: DoseSchedule, weekday: number): string[]` 만들기: 그 요일에 먹을 시각 목록 (INTERVAL은 `'00:00'`부터 everyHours 간격)
+- `function label(x: number | string | null): string`: typeof, `=== null`로 세 경우를 나눠 보기 (0도 제대로 나오는지)
 
 ## 자주 막히는 곳
 - **`Property 'times' does not exist on type 'DoseSchedule'`**: 좁히기 전이에요. `s.kind`로 먼저 분기해요.
@@ -128,7 +153,7 @@ ANYTIME
 - [ ] 위 실행 결과가 똑같이 나오고 `npm run check` 통과
 - [ ] `AS_NEEDED` 추가 → 에러 → case 추가로 해결하는 과정을 해 봤다
 - [ ] 좁히기를 "실행 중 JS 값으로 확인하면 TS가 따라온다"는 흐름으로 설명할 수 있다
-- [ ] 스케줄 초안을 커밋했다 (`feat(playground): 복용 스케줄 타입 초안`)
+- [ ] 연습을 커밋했다 (`feat(playground): 유니온·좁히기 연습`)
 
 ## 링크 (2026-12-17 확인, TypeScript 7.0.2)
 - 핸드북 Narrowing: https://www.typescriptlang.org/docs/handbook/2/narrowing.html
@@ -144,6 +169,6 @@ ANYTIME
 ### ④ 유니온과 타입 좁히기
 - 좁히기를 내 말로:
 - enum 대신 리터럴 유니온을 쓰는 이유:
-- 내 DoseSchedule 설계 (경우와 필드):
+- if (count)로 좁힐 때 조심할 점:
 - 막혔던 점과 해결:
 ```

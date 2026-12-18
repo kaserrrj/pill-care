@@ -57,6 +57,9 @@ stateDiagram-v2
 - `then`에서 `return`한 값은 다음 `then`으로, `throw`하면 가장 가까운 `catch`로 가요.
 - 타입으로는 `Promise<string[]>`처럼 "들어올 값의 타입"을 적어요(모듈 ⑤의 제네릭). Java의 `CompletableFuture<T>`와 같은 자리예요.
 
+### 처리 안 한 실패(unhandled rejection)
+reject 됐는데 어디에서도 `catch`하지 않으면 Node는 **프로세스를 에러로 종료**해요(브라우저는 콘솔에 빨간 에러). Promise를 만들면 끝에 반드시 `catch`(또는 모듈 ⑧의 `try/catch`)가 있어야 해요.
+
 ## 따라치기 `src/07-event-loop.ts`
 **실행 전에** 1번 퀴즈 부분의 출력 순서를 종이에 먼저 적어 보세요.
 ```ts
