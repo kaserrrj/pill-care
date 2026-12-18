@@ -30,9 +30,9 @@ for d in frontend backend app shared; do touch "$d/.gitkeep"; done
 완성 모양:
 ```
 pill-care/
-├─ frontend/      # 3~4단계: React(TypeScript), Vue 비교
-├─ backend/       # 5단계: Spring Boot API
-├─ app/           # 7단계: React Native(Expo)
+├─ frontend/      # 4~5단계: React(TypeScript), Vue 비교
+├─ backend/       # 6단계: Spring Boot API
+├─ app/           # 8단계: React Native(Expo)
 ├─ shared/        # 2단계~: 웹·앱 공용 타입
 ├─ bruno/         # API 요청 모음 (모듈 ②에서 생성)
 ├─ docs/

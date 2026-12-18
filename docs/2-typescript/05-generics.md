@@ -31,7 +31,7 @@ flowchart LR
 | `T[K]` | T에서 키 K의 값 타입 | (해당 없음) |
 | `Record<string, T>` | 키가 string, 값이 T인 객체 | `Map<String, T>` 느낌 |
 
-`ApiResponse<T>`처럼 **제네릭 + 판별 유니온**을 같이 쓰면, 성공이면 `data`, 실패면 `error`만 쓰게 강제할 수 있어요. 3단계 React에서 서버 응답을 다룰 때 그대로 써요.
+`ApiResponse<T>`처럼 **제네릭 + 판별 유니온**을 같이 쓰면, 성공이면 `data`, 실패면 `error`만 쓰게 강제할 수 있어요. 4단계 React에서 서버 응답을 다룰 때 그대로 써요.
 
 ## 따라치기 `src/05-generics.ts`
 ```ts

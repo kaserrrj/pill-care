@@ -1,0 +1,59 @@
+// dbdiagram.io 왼쪽 칸에 붙여 넣으면 오른쪽에 ERD가 그려져요
+// ref: > 테이블.컬럼  =  "여러 개(N)가 하나(1)를 가리킨다" (외래키)
+
+Table app_user {
+  id bigint [pk, increment]
+  email varchar(255) [not null, unique]
+  nickname varchar(50) [not null]
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table share_permission {
+  id bigint [pk, increment]
+  owner_user_id bigint [not null, ref: > app_user.id, note: '기록 주인']
+  viewer_user_id bigint [not null, ref: > app_user.id, note: '볼 수 있는 사람']
+  role varchar(10) [not null, default: 'VIEW', note: 'VIEW | EDIT']
+  created_at timestamptz [not null, default: `now()`]
+  indexes {
+    (owner_user_id, viewer_user_id) [unique]
+  }
+}
+
+Table medication {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > app_user.id]
+  name varchar(200) [not null]
+  dose_mg numeric(8,2) [not null]
+  memo text
+  created_at timestamptz [not null, default: `now()`]
+}
+
+Table medication_schedule {
+  id bigint [pk, increment]
+  medication_id bigint [not null, ref: > medication.id]
+  kind varchar(10) [not null, note: 'DAILY | WEEKLY | INTERVAL']
+  meal_timing varchar(15) [not null, default: 'ANYTIME']
+  every_hours smallint [note: 'INTERVAL일 때만']
+  start_date date [not null]
+  end_date date
+}
+
+Table schedule_time {
+  id bigint [pk, increment]
+  schedule_id bigint [not null, ref: > medication_schedule.id]
+  weekday smallint [note: 'DAILY면 NULL, 0=일~6=토']
+  time_of_day time [not null]
+}
+
+Table intake_record {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > app_user.id]
+  schedule_id bigint [not null, ref: > medication_schedule.id]
+  scheduled_at timestamptz [not null]
+  status varchar(10) [not null, note: 'TAKEN | SKIPPED | MISSED']
+  taken_at timestamptz [note: 'TAKEN일 때만']
+  indexes {
+    (schedule_id, scheduled_at) [unique]
+    (user_id, scheduled_at)
+  }
+}

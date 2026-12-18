@@ -78,12 +78,12 @@ VS Code 실행 → `파일 → 폴더 열기` → `C:\dev\pill-care`.
 ```bash
 code --install-extension dbaeumer.vscode-eslint
 code --install-extension esbenp.prettier-vscode
-# Java·Spring (5단계 백엔드용). Java 팩 안에 언어 지원, 디버거, 테스트 실행, Maven·Gradle 지원이 들어 있어요
+# Java·Spring (6단계 백엔드용). Java 팩 안에 언어 지원, 디버거, 테스트 실행, Maven·Gradle 지원이 들어 있어요
 code --install-extension vscjava.vscode-java-pack
 code --install-extension vmware.vscode-boot-dev-pack
 ```
 > Java 확장이 JDK를 못 찾으면 오른쪽 아래에 알림이 떠요. 3번에서 JAVA_HOME을 설정했다면 VS Code를 껐다 켜면 돼요. `Ctrl+Shift+P` → `Java: Configure Java Runtime`에서 21이 보이면 정상이에요.
-> Spring 프로젝트 만들기는 5단계에서 `Ctrl+Shift+P` → `Spring Initializr: Create a Gradle Project`로 해요. 지금은 설치만.
+> Spring 프로젝트 만들기는 6단계에서 `Ctrl+Shift+P` → `Spring Initializr: Create a Gradle Project`로 해요. 지금은 설치만.
 `.vscode/settings.json` 만들기 (저장소에 커밋해서 어느 PC에서든 같은 설정):
 ```jsonc
 {

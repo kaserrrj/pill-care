@@ -134,7 +134,7 @@ npm run check
   setTimeout(() => Promise.resolve().then(() => console.log('D')), 0);
   console.log('E');
   ```
-- `function remindAfter(ms: number, medName: string): Promise<string>`: ms 뒤에 `"${medName} 드실 시간이에요"`로 resolve 되는 Promise를 만들고 `then`으로 출력해요(7단계 앱의 재알림 자리).
+- `function remindAfter(ms: number, medName: string): Promise<string>`: ms 뒤에 `"${medName} 드실 시간이에요"`로 resolve 되는 Promise를 만들고 `then`으로 출력해요(8단계 앱의 재알림 자리).
 
 ## 자주 막히는 곳
 - **`catch(e)`의 `e`에서 `.message`를 못 씀**: catch로 오는 값은 `unknown`이에요(JS는 무엇이든 throw 할 수 있어서). `e instanceof Error`로 좁혀서 써요.

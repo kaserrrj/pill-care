@@ -33,8 +33,8 @@ flowchart LR
     INT --> I
   end
   I --> P["playground (지금)"]
-  I --> W["frontend React (3단계)"]
-  I --> A["app React Native (7단계)"]
+  I --> W["frontend React (4단계)"]
+  I --> A["app React Native (8단계)"]
 ```
 - 로드맵의 확장성 포인트 "타입 정의는 한 곳에"가 이거예요. 웹과 앱이 같은 타입을 import 하니, 약에 필드 하나를 추가하면 두 쪽 모두 컴파일 에러로 알려 줘요.
 - `export`가 붙은 것만 다른 파일에서 쓸 수 있어요. 파일 하나가 모듈 하나(Java의 패키지 + public 비슷).
