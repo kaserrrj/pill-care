@@ -54,7 +54,106 @@ TS에도 `enum`이 있지만 이 프로젝트는 **리터럴 유니온**을 써�
 - 값 목록이 필요하면 `as const` 배열에서 타입을 뽑아요(따라치기 2번).
 
 ### 판별 유니온 (discriminated union)
-공통 필드(`kind`) 하나에 서로 다른 리터럴 값을 두고, 나머지 필드는 경우마다 다르게. Java라면 `sealed interface` + `record` 여러 개 + `switch` 패턴 매칭과 비슷한 설계예요.
+"**종류마다 가진 데이터가 다른 값**"을 안전하게 표현하는 방법이에요. 복용 스케줄이 대표적이에요.
+- 매일: 시각 목록(`times`)이 필요
+- 요일: 요일 목록(`days`)과 시각(`time`)이 필요
+- N시간마다: 간격(`everyHours`)만 필요
+
+#### 1. 판별 유니온이 없으면: 전부 선택(?)으로 만든 타입
+```ts
+type LooseSchedule = {
+  kind: string;
+  times?: string[];
+  days?: number[];
+  time?: string;
+  everyHours?: number;
+};
+const weird: LooseSchedule = { kind: 'DAILY', everyHours: 6 }; // 말이 안 되는데 통과
+```
+문제가 세 가지예요.
+1. "매일인데 간격이 있고 시각은 없는" **말이 안 되는 조합**도 통과해요.
+2. `kind`가 `string`이라 `'DALY'` 같은 오타도 통과해요.
+3. 쓸 때마다 `s.times?.join(...) ?? '시각 없음'`처럼 **모든 필드를 의심**해야 해요. 실무에서 DTO에 nullable 필드가 잔뜩 붙는 상황과 같아요.
+
+#### 2. 판별 유니온으로: 경우마다 모양을 따로 정의
+```ts
+type DoseSchedule =
+  | { kind: 'DAILY'; times: string[] }
+  | { kind: 'WEEKLY'; days: number[]; time: string }
+  | { kind: 'INTERVAL'; everyHours: number };
+```
+- 세 모양 중 **정확히 하나**예요. 각 모양 안의 필드는 모두 필수라 `?`가 없어요.
+- 모든 모양에 공통으로 있는 `kind`가 **판별 속성**(이름표)이에요. 값이 `'DAILY'` 같은 **리터럴 타입**이라서, `kind`만 보면 어느 모양인지 딱 정해져요.
+- 그래서 말이 안 되는 조합은 만들 때부터 막혀요.
+  ```
+  { kind: 'DAILY', everyHours: 6 }
+  → ❌ 'everyHours' does not exist in type '{ kind: "DAILY"; times: string[]; }'
+  ```
+
+판별 속성이 되려면 세 가지 조건이 있어요.
+1. **모든 경우에 같은 이름**으로 있어야 해요(`kind`, `type`, `status` 등 이름은 자유).
+2. 값이 **리터럴 타입**이어야 해요(`string`이면 구분이 안 돼요).
+3. 경우마다 **값이 달라야** 해요.
+
+#### 3. 좁혀지는 흐름: kind를 확인하면 나머지 필드가 열린다
+```mermaid
+flowchart TD
+  S["s: DoseSchedule<br/>(아직 어느 모양인지 모름 → s.times 못 씀)"] --> Q1{"s.kind === 'INTERVAL'?"}
+  Q1 -->|"예"| I["s: INTERVAL 모양<br/>s.everyHours ✅"]
+  Q1 -->|"아니오"| R["s: DAILY | WEEKLY<br/>(INTERVAL은 후보에서 빠짐)"]
+  R --> Q2{"s.kind === 'DAILY'?"}
+  Q2 -->|"예"| D["s: DAILY 모양<br/>s.times ✅"]
+  Q2 -->|"아니오"| W["s: WEEKLY 모양<br/>(남은 게 하나뿐) s.days, s.time ✅"]
+```
+```ts
+function hoursText(s: DoseSchedule): string {
+  if (s.kind === 'INTERVAL') {
+    return `${s.everyHours}시간마다`; // s: INTERVAL
+  }
+  // 여기선 s: DAILY | WEEKLY 만 남음
+  if (s.kind === 'DAILY') {
+    return s.times.join(', ');
+  }
+  return `${s.days.join(',')} ${s.time}`; // s: WEEKLY
+}
+```
+- 확인하기 전에 `s.times`를 쓰면 `Property 'times' does not exist on type 'DoseSchedule'` 에러예요. INTERVAL 모양에는 `times`가 없으니까요.
+- `if`로 하나씩 지워도 되고, 경우가 많으면 `switch (s.kind)`가 읽기 좋아요(아래 따라치기).
+- 실행 중 확인은 `s.kind === 'INTERVAL'`이라는 **진짜 JS 비교**예요. 타입은 지워져도 `kind` 값은 객체 안에 남아 있어서(모듈 ①) 실행 중에도 구분할 수 있어요. 판별 속성을 **값으로** 두는 이유가 이거예요.
+
+#### 4. never로 빠짐없이 처리했는지 검사
+`switch`의 모든 case를 지나면 남는 후보가 없어서 `s`의 타입이 `never`(있을 수 없는 값)가 돼요. `default`에서 `const unreachable: never = s;`라고 써 두면 이렇게 동작해요.
+- 지금은 모든 경우를 처리했으니 → 남는 게 없어서 통과
+- 나중에 `{ kind: 'AS_NEEDED' }`를 추가했는데 case를 빠뜨리면 → `default`에 AS_NEEDED가 남아서 `never`에 못 넣으니 ❌ 에러
+
+스케줄 종류를 추가했을 때 **고쳐야 할 함수를 컴파일러가 전부 찾아 줘요.** 화면, 알림, 통계 함수가 각각 switch를 갖고 있어도 하나도 빠뜨리지 않아요(아래 "never 검사 직접 보기"에서 해 봐요).
+
+#### 5. Java로 치면
+Java 17+의 `sealed interface` + `record` + `switch` 패턴 매칭과 같은 설계예요.
+```java
+sealed interface DoseSchedule permits Daily, Weekly, Interval {}
+record Daily(List<String> times) implements DoseSchedule {}
+record Weekly(List<Integer> days, String time) implements DoseSchedule {}
+record Interval(int everyHours) implements DoseSchedule {}
+
+String text = switch (s) {
+  case Daily d -> String.join(", ", d.times());
+  case Weekly w -> w.days() + " " + w.time();
+  case Interval i -> i.everyHours() + "시간마다";
+  // case 하나 빠뜨리면 컴파일 에러 (sealed라서) → TS의 never 검사 역할
+};
+```
+차이는 이래요. Java는 **클래스**로 구분해요(`instanceof`). TS는 클래스 없이 `{ ... }` 객체에 든 **`kind` 값**으로 구분해요. JSON으로 주고받기 좋은 모양이에요(서버 JSON에 `"kind": "DAILY"`가 그대로 들어가요).
+
+#### 6. 이 프로젝트에서 쓰는 곳
+| 타입 | 판별 속성 | 경우 |
+|---|---|---|
+| `DoseSchedule` (이 모듈) | `kind` | DAILY / WEEKLY / INTERVAL |
+| `ApiResponse<T>` (모듈 ⑤) | `ok` | `true`면 `data`, `false`면 `error` |
+| `IntakeRecord` (모듈 ⑥) | `status` | TAKEN이면 `takenAt` 필수 |
+| React 화면 상태 (3단계 이후) | `status` | 로딩 중 / 성공(데이터) / 실패(에러) |
+
+> 판별 속성 값이 `true`/`false`(boolean 리터럴)여도 돼요. `ApiResponse`의 `ok`가 그 예예요.
 
 ## 따라치기 `src/04-union-narrowing.ts`
 ```ts
