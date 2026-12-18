@@ -82,14 +82,114 @@ printName({ name: '오메가3', colr: 'yellow' }); // ❌ 'colr' does not exist 
 
 ## 해설
 ### interface vs type
-| | `interface` | `type` |
-|---|---|---|
-| 객체 모양 | ✅ | ✅ |
-| 확장 | `extends` | `&` (교차 타입) |
-| 유니온(`A \| B`) | ❌ | ✅ (모듈 ④) |
-| 같은 이름으로 다시 선언 | 합쳐짐 | 에러 |
+둘 다 "이런 모양의 값"을 정의하는 문법이에요. **객체 모양**만 놓고 보면 거의 똑같이 쓸 수 있어요. 차이는 두 가지예요. **무엇까지 표현할 수 있나**, 그리고 **나중에 덧붙일 수 있나**.
 
-실무 감각: **객체 모양은 둘 다 괜찮고, 유니온이 필요하면 `type`**. 이 프로젝트에서는 객체는 `interface`, 그 외는 `type`으로 갈게요. 한 프로젝트 안에서 섞어 쓰는 기준만 일관되면 돼요.
+#### 1. 생김새
+```ts
+interface Medication {   // interface: 객체 모양 전용
+  id: number;
+  name: string;
+}
+
+type Medication2 = {     // type: "이름 = 타입". = 뒤에 어떤 타입이든 올 수 있음
+  id: number;
+  name: string;
+};                       // 대입문이라 끝에 ;
+```
+
+#### 2. type만 할 수 있는 것: 객체가 아닌 타입에 이름 붙이기
+`type`은 "타입에 별명 붙이기"라서 뭐든 돼요. `interface`는 객체 모양만 돼요.
+```ts
+type MealTiming = 'BEFORE_MEAL' | 'AFTER_MEAL' | 'ANYTIME'; // 리터럴 유니온 (enum 대신, 모듈 ④)
+type MaybeMed = Medication | undefined;                     // 유니온
+type Formatter = (m: Medication) => string;                 // 함수 모양
+type BloodPressure = [number, number];                      // 튜플
+```
+
+#### 3. 확장하는 방법
+```ts
+// interface: extends (Java와 같은 느낌, 여러 개도 가능)
+interface Owned { userId: number }
+interface OwnedMed extends Medication, Owned { doseMg: number }
+
+// type: & (교차 타입, "모두 만족")
+type OwnedMed2 = Medication2 & Owned & { doseMg: number };
+```
+결과는 같은 모양이라 `OwnedMed` 값을 `OwnedMed2` 변수에 그대로 넣을 수 있어요(구조적 타이핑).
+
+#### 4. interface만 되는 것: 같은 이름으로 다시 쓰면 합쳐짐 (선언 병합)
+```ts
+interface Settings { alarm: boolean }
+interface Settings { sound: string }   // 합쳐져서 { alarm; sound }
+
+type Dup = { a: string };
+type Dup = { b: number };              // ❌ Duplicate identifier 'Dup'
+```
+라이브러리가 정의한 타입에 내 속성을 덧붙일 때 쓰는 기능이에요. 반대로 실수로 같은 이름을 쓰면 **에러 없이 조용히 합쳐지는** 단점도 있어요.
+
+#### 5. 그래서 언제 뭘 쓰나
+| 상황 | 쓰는 것 |
+|---|---|
+| 약·스케줄처럼 객체(도메인 모델) 모양 | `interface` |
+| `'BEFORE_MEAL' \| 'AFTER_MEAL'` 같은 선택지, 유니온 | `type` (interface로는 불가) |
+| 함수 모양, 튜플, 다른 타입 조합·변형(`Pick`, `Omit`, 모듈 ⑥) | `type` |
+| 라이브러리 타입에 속성 덧붙이기 | `interface` |
+
+**이 프로젝트 규칙: 객체는 `interface`, 나머지는 `type`.** 실무에서 가장 흔한 규칙이에요. 어느 쪽이든 한 프로젝트 안에서 일관되게 쓰는 게 더 중요해요. 둘 다 컴파일 후엔 지워져서(모듈 ①) 실행 성능 차이는 없어요.
+
+Java 기준으로 보면 이름 때문에 interface가 익숙해 보여요. 하지만 TS interface는 "구현해야 할 메서드 목록"보다 **"값의 모양 설명서"**에 가까워요. `implements` 없이 모양만 맞으면 통과하는 게 위에서 본 구조적 타이핑이에요.
+
+<details><summary>위 예제를 한 파일로 실행해 보기 (<code>src/03-interface-vs-type.ts</code>, 선택)</summary>
+
+```ts
+// ── 1. 생김새: 객체 모양은 둘 다 똑같이 정의 가능 ──
+interface Medication {
+  id: number;
+  name: string;
+}
+type Medication2 = {
+  id: number;
+  name: string;
+}; // type은 "이름 = 타입" 대입문이라 끝에 ;
+
+// ── 2. type만 되는 것: 객체가 아닌 타입에 이름 붙이기 ──
+type MealTiming = 'BEFORE_MEAL' | 'AFTER_MEAL' | 'ANYTIME'; // 리터럴 유니온 (enum 대신)
+type MaybeMed = Medication | undefined; // 유니온
+type Formatter = (m: Medication) => string; // 함수 모양
+type BloodPressure = [number, number]; // 튜플
+
+// ── 3. 확장: interface는 extends, type은 & ──
+interface Owned {
+  userId: number;
+}
+interface OwnedMed extends Medication, Owned {
+  doseMg: number;
+}
+type OwnedMed2 = Medication2 & Owned & { doseMg: number }; // & = 모두 만족
+
+// ── 4. interface만 되는 것: 같은 이름이면 합쳐짐(선언 병합) ──
+interface Settings {
+  alarm: boolean;
+}
+interface Settings {
+  sound: string;
+} // Settings = { alarm; sound }
+const s: Settings = { alarm: true, sound: 'bell' };
+// type Dup = { a: string };
+// type Dup = { b: number }; // ❌ Duplicate identifier 'Dup'
+
+const m: OwnedMed = { id: 1, name: '타이레놀', userId: 7, doseMg: 500 };
+const m2: OwnedMed2 = m; // 모양이 같으니 서로 대입 가능 (구조적 타이핑)
+const fmt: Formatter = (x) => `${x.name}`;
+const t: MealTiming = 'AFTER_MEAL';
+const bp: BloodPressure = [120, 80];
+const none: MaybeMed = undefined;
+console.log(fmt(m2), t, bp, none, s);
+```
+```
+타이레놀 AFTER_MEAL [ 120, 80 ] undefined { alarm: true, sound: 'bell' }
+```
+</details>
 
 ### 속성 수식어
 - `memo?: string` 선택 속성 → 실제 타입은 `string | undefined`
