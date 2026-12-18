@@ -9,22 +9,76 @@
 1. `interface A { name: string }`를 선언한 적 없는 객체를 `A` 자리에 넣을 수 있을까?
 2. 변수에 담아 넘기면 통과하는데, 객체 리터럴을 바로 넘기면 에러가 나는 경우는?
 
-## 원리: 이름이 아니라 모양을 본다
-```mermaid
-flowchart LR
-  subgraph Java["Java: 명목적 타이핑"]
-    J1["class Pill implements HasName"] -->|"선언했으니 OK"| J2["HasName 자리"]
-    J3["class Syrup (선언 안 함)"] -.->|"name 필드 있어도 ❌"| J2
-  end
-  subgraph TS["TypeScript: 구조적 타이핑"]
-    T1["{ id, name, doseMg }"] -->|"name: string 있음 → OK"| T2["HasName 자리"]
-    T3["{ name, color }"] -->|"name 있음 → OK"| T2
-    T4["{ id }"] -.->|"name 없음 ❌"| T2
-  end
+## 원리: 이름이 아니라 모양을 본다 (구조적 타이핑)
+
+### 예제에 나오는 `HasName`이 뭔가요
+설명용으로 만든 **아주 작은 interface**예요. "`name`이라는 string 속성을 가진 것"이라는 뜻이에요.
+```ts
+interface HasName {
+  name: string; // 요구 조건은 딱 하나: name이 string일 것
+}
+
+function printName(x: HasName) {
+  // "HasName 모양이면 뭐든 받겠다"
+  console.log('이름:', x.name);
+}
 ```
-- TS는 "이 값에 필요한 속성이 다 있고 타입이 맞나?"만 봐요. `implements` 선언이 없어도 돼요.
-- 이유: JS는 원래 `{ ... }` 객체를 자유롭게 만들어 주고받는 언어라, 클래스 이름으로 따지면 대부분의 JS 코드를 쓸 수가 없어요.
-- 예외 하나: **객체 리터럴을 바로 넣을 때**는 정의에 없는 속성을 오타로 의심해서 에러를 내요(초과 속성 검사). 변수에 담았다가 넣으면 통과해요.
+이 함수는 **약이든 시럽이든 사용자든, `name`만 있으면** 받을 수 있어야 해요. 이 상황에서 Java와 TS가 어떻게 다르게 판단하는지 보면 구조적 타이핑이 보여요.
+
+### Java는 "이름(선언)"을 본다: 명목적 타이핑
+```java
+interface HasName { String getName(); }
+
+class Pill implements HasName { ... }   // implements 선언함
+class Syrup { String getName() { ... } } // 메서드는 똑같이 있지만 선언 안 함
+
+printName(new Pill());   // ✅ "HasName이라고 선언했으니까"
+printName(new Syrup());  // ❌ getName()이 있어도 "HasName이라고 한 적 없으니까"
+```
+Java 컴파일러는 **"이 클래스가 `implements HasName`이라고 적었나?"** 를 봐요. 내용이 같아도 선언(이름)이 없으면 다른 타입이에요.
+
+### TS는 "모양(구조)"을 본다: 구조적 타이핑
+```ts
+const tylenol = { id: 1, name: '타이레놀', doseMg: 500 };
+const syrup = { name: '시럽', ml: 5 };
+const onlyId = { id: 3 };
+const wrongType = { name: 123 };
+
+printName(tylenol);   // ✅ name: string 있음 (id, doseMg는 더 있어도 OK)
+printName(syrup);     // ✅ name: string 있음
+printName(onlyId);    // ❌ Property 'name' is missing ... but required in type 'HasName'
+printName(wrongType); // ❌ Types of property 'name' are incompatible. number → string 불가
+```
+`tylenol`도 `syrup`도 "나는 HasName이다"라고 선언한 적이 없어요. 그래도 통과해요. TS는 넘어온 값을 보고 이렇게 검사하기 때문이에요.
+
+```mermaid
+flowchart TD
+  A["printName(값)"] --> B{"HasName이 요구하는 속성<br/>name이 값에 있나?"}
+  B -->|"없음"| X1["❌ Property 'name' is missing"]
+  B -->|"있음"| C{"타입이 맞나?<br/>name이 string인가?"}
+  C -->|"아님"| X2["❌ incompatible"]
+  C -->|"맞음"| OK["✅ 통과<br/>(다른 속성이 더 있어도 상관없음)"]
+```
+정리하면 이래요.
+1. 타입이 **요구하는 속성이 전부 있고**,
+2. 각 속성의 **타입이 맞으면**,
+3. **더 가진 속성은 무시**하고 같은 타입으로 인정해요.
+
+그래서 이 프로젝트의 `Medication`(id, name, doseMg …)은 `HasName`을 선언하지 않았어도 `HasName` 자리에 들어가요. 거꾸로는 안 돼요. `HasName` 값에는 `doseMg`가 없을 수 있으니까요.
+
+### 왜 이렇게 만들었나
+JS에서는 클래스 없이 `{ ... }`로 객체를 바로 만들어 주고받는 게 기본이에요. 서버에서 받은 JSON, 폼 입력값, 라이브러리가 돌려주는 객체는 전부 "그냥 객체"라서 `implements`를 붙일 방법이 없어요. 모양으로 판단해야 이런 JS 코드에 타입을 입힐 수 있어요.
+
+실무에서는 이게 편해요. 3단계 React에서 서버가 준 JSON을 `Medication` 타입으로 받을 때, 변환 클래스 없이 **모양이 맞으면 바로** 쓸 수 있어요.
+
+### 예외 하나: 객체를 바로 써서 넘기면 "남는 속성"을 잡는다
+```ts
+printName(syrup);                               // ✅ 변수에 담아 넘김: ml이 남아도 OK
+printName({ name: '오메가3', colr: 'yellow' }); // ❌ 'colr' does not exist in type 'HasName'
+```
+규칙 3번("더 가진 속성은 무시")과 모순 같지만 이유가 있어요. 객체를 그 자리에서 바로 쓴 거라면 그 값은 **이 함수에 넘기려고 만든 것**이에요. 그런데 쓸데없는 속성이 들어 있으면 오타일 가능성이 높아요(`color` → `colr`). 그래서 **객체 리터럴을 바로 넣을 때만** 추가로 검사해요. 이걸 "초과 속성 검사"라고 해요.
+
+> 한 줄 요약: **TS의 타입은 "이런 속성들을 이런 타입으로 가진 것"이라는 조건이고, 조건만 맞으면 어디서 왔든 통과한다.**
 
 ## 해설
 ### interface vs type
