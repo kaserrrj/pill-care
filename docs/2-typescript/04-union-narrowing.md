@@ -128,6 +128,80 @@ function hoursText(s: DoseSchedule): string {
 
 스케줄 종류를 추가했을 때 **고쳐야 할 함수를 컴파일러가 전부 찾아 줘요.** 화면, 알림, 통계 함수가 각각 switch를 갖고 있어도 하나도 빠뜨리지 않아요(아래 "never 검사 직접 보기"에서 해 봐요).
 
+#### never 자세히 보기
+**`never`는 TS에 정해진 타입 이름**이에요(`string`, `number`처럼 예약어). 뜻은 "**가능한 값이 하나도 없음**"이에요. 직접 값을 만들 수 없고, 주로 두 곳에 나타나요.
+
+**① 좁히기로 후보가 다 빠진 자리**: if/else의 마지막 else, switch의 default
+```
+k: 'DAILY' | 'INTERVAL'
+   ├─ if (k === 'DAILY')     → 여기선 k: 'DAILY'
+   ├─ if (k === 'INTERVAL')  → 여기선 k: 'INTERVAL'
+   └─ 그 아래(else 자리)       → k: never  (남은 후보 없음)
+```
+never는 "else 블록"이라는 문법이 아니라, 그 자리에 남은 **변수 `k`의 타입**이에요. TS가 좁히기를 계산해서 자동으로 붙여 줘요. 우리는 `const check: never = k;`라고 적어서 "**여기엔 아무것도 남으면 안 된다**"고 못 박는 거예요.
+
+**② 항상 throw 하는 함수의 반환 타입**: 정상적으로 돌아오는 값이 절대 없으니까
+```ts
+function fail(message: string): never { throw new Error(message); }
+```
+
+**왜 에러로 알려 주나**: `never` 자리에는 never만 넣을 수 있어요(값이 없는 타입이니까).
+- 모든 경우를 처리했으면 → `k`도 never → never에 never를 넣으니 ✅
+- `Kind`에 `'WEEKLY'`를 추가하고 처리를 빼먹으면 → `k`가 `'WEEKLY'`로 남아요 → `Type '"WEEKLY"' is not assignable to type 'never'` ❌
+- 에러 문구 안의 `'WEEKLY'`가 곧 **"빠뜨린 경우"** 예요.
+
+**실무 패턴: `assertNever` 함수.** 완전성 검사를 함수 하나로 만들어 switch마다 `default: return assertNever(x);`로 써요. 컴파일 때는 빠뜨린 경우를 잡고, 서버가 모르는 값(`'WEEKLY'`)을 보내는 것처럼 실행 중에 예상 못 한 값이 오면 에러로 알려 줘요.
+
+`src/04-never.ts`:
+```ts
+type Kind = 'DAILY' | 'INTERVAL';
+
+function label(k: Kind): string {
+  if (k === 'DAILY') return '매일'; // 여기서 k: 'DAILY'
+  if (k === 'INTERVAL') return '간격'; // 여기서 k: 'INTERVAL'
+  // 여기까지 온 k는? 후보가 다 빠져서 never
+  const check: never = k; // ✅ 남은 게 없으니 통과
+  return check;
+}
+
+// 항상 throw 하는 함수: 정상적으로 돌아오는 값이 없으니 반환 타입이 never
+function fail(message: string): never {
+  throw new Error(message);
+}
+
+// 완전성 검사를 함수로 만들어 재사용 (실행 중 이상한 값이 오면 에러로 알림)
+function assertNever(x: never): never {
+  return fail(`처리 안 한 값: ${JSON.stringify(x)}`);
+}
+
+function label2(k: Kind): string {
+  switch (k) {
+    case 'DAILY':
+      return '매일';
+    case 'INTERVAL':
+      return '간격';
+    default:
+      return assertNever(k); // k가 never가 아니면 여기서 컴파일 에러
+  }
+}
+
+console.log(label('DAILY'), label2('INTERVAL'));
+try {
+  label2('WEEKLY' as Kind); // 타입을 속여서 실행 중에 이상한 값이 들어온 상황 흉내
+} catch (e) {
+  console.log(e instanceof Error ? e.message : e);
+}
+```
+```bash
+node src/04-never.ts
+```
+```
+매일 간격
+처리 안 한 값: "WEEKLY"
+```
+`type Kind`에 `| 'WEEKLY'`를 추가하고 `npm run check`를 돌리면 에러 두 개가 나요. `label`의 `const check: never = k`와 `label2`의 `assertNever(k)`예요.
+> `as Kind`는 "이 값을 Kind라고 믿어"라고 TS를 속이는 문법(타입 단언)이에요. 여기서는 실행 중 이상한 값을 흉내 내려고만 썼어요. 평소에는 쓰지 않아요.
+
 #### 5. Java로 치면
 Java 17+의 `sealed interface` + `record` + `switch` 패턴 매칭과 같은 설계예요.
 ```java
