@@ -47,6 +47,8 @@ flowchart LR
 function firstAny(list: any[]) {
   return list[0]; // 반환이 any → 이후 실수를 못 잡음
 }
+const a = firstAny(['08:00']);
+console.log('1. firstAny:', a); // 1. firstAny: 08:00  (마우스를 올리면 a: any)
 
 // <T>: "부를 때 정해지는 타입 자리"
 function first<T>(list: T[]): T | undefined {
@@ -54,6 +56,8 @@ function first<T>(list: T[]): T | undefined {
 }
 const t = first(['08:00', '13:00']); // T = string 으로 추론 → string | undefined
 const n = first([500, 1000]); // T = number
+const none = first<number>([]); // 직접 지정도 가능. 빈 배열이면 undefined
+console.log('1. first:', t, n, none); // 1. first: 08:00 500 undefined
 
 // ── 2. 제네릭 타입: API 응답 껍데기 하나로 여러 데이터 ──
 type ApiResponse<T> = { ok: true; data: T } | { ok: false; error: string };
@@ -63,21 +67,41 @@ interface Medication {
   name: string;
 }
 const res: ApiResponse<Medication[]> = { ok: true, data: [{ id: 1, name: '타이레놀' }] };
-if (res.ok) {
-  console.log('약 개수:', res.data.length); // ok로 좁혀서 data 사용
+const failRes: ApiResponse<Medication[]> = { ok: false, error: '서버 오류' };
+for (const r of [res, failRes]) {
+  if (r.ok) {
+    console.log('2. 성공, 약 개수:', r.data.length); // ok로 좁혀서 data 사용
+  } else {
+    console.log('2. 실패:', r.error); // 여기선 error만 있음
+  }
 }
+// 2. 성공, 약 개수: 1
+// 2. 실패: 서버 오류
 
 // ── 3. 제약(extends): "최소한 이건 가진 T" ──
 function findById<T extends { id: number }>(list: T[], id: number): T | undefined {
   return list.find((x) => x.id === id);
 }
 // findById(['a'], 1);   // ❌ string에는 id가 없음
+const meds = res.ok ? res.data : [];
+console.log('3. findById:', findById(meds, 1)?.name, findById(meds, 99)); // 3. findById: 타이레놀 undefined
 
 // ── 4. keyof: 객체 키 이름들의 유니온 ──
 type MedKey = keyof Medication; // 'id' | 'name'
-function pluck<T, K extends keyof T>(list: T[], key: K): T[K][] {
-  return list.map((x) => x[key]);
+const key: MedKey = 'name';
+// const badKey: MedKey = 'dose'; // ❌ Medication에 없는 키
+
+function pluck<T, K extends keyof T>(list: T[], k: K): T[K][] {
+  return list.map((x) => x[k]); // T[K]: T에서 키 K의 값 타입
 }
+
+const records = [
+  { date: '2026-12-21', medId: 1 },
+  { date: '2026-12-21', medId: 2 },
+  { date: '2026-12-22', medId: 1 },
+];
+console.log('4. keyof:', key, pluck(records, 'medId'), pluck(records, 'date'));
+// 4. keyof: name [ 1, 2, 1 ] [ '2026-12-21', '2026-12-21', '2026-12-22' ]
 
 // ── 5. 직접 만드는 유용한 함수: 날짜별로 묶기 ──
 function groupBy<T>(list: T[], keyOf: (item: T) => string): Record<string, T[]> {
@@ -89,23 +113,16 @@ function groupBy<T>(list: T[], keyOf: (item: T) => string): Record<string, T[]> 
   return out;
 }
 
-const records = [
-  { date: '2026-12-21', medId: 1 },
-  { date: '2026-12-21', medId: 2 },
-  { date: '2026-12-22', medId: 1 },
-];
 const byDate = groupBy(records, (r) => r.date);
-console.log(byDate['2026-12-21']?.length); // 2
-
-const key: MedKey = 'name';
-console.log(
-  firstAny([1]),
-  t,
-  n,
-  findById(res.ok ? res.data : [], 1)?.name,
-  pluck(records, 'medId'),
-  key,
-);
+console.log('5. groupBy:', byDate);
+// 5. groupBy: {
+//   '2026-12-21': [
+//     { date: '2026-12-21', medId: 1 },
+//     { date: '2026-12-21', medId: 2 }
+//   ],
+//   '2026-12-22': [ { date: '2026-12-22', medId: 1 } ]
+// }
+console.log('5. 12/21 개수:', byDate['2026-12-21']?.length); // 5. 12/21 개수: 2
 ```
 ```bash
 node src/05-generics.ts
@@ -113,11 +130,22 @@ npm run check
 ```
 실행 결과:
 ```
-약 개수: 1
-2
-1 08:00 500 타이레놀 [ 1, 2, 1 ] name
+1. firstAny: 08:00
+1. first: 08:00 500 undefined
+2. 성공, 약 개수: 1
+2. 실패: 서버 오류
+3. findById: 타이레놀 undefined
+4. keyof: name [ 1, 2, 1 ] [ '2026-12-21', '2026-12-21', '2026-12-22' ]
+5. groupBy: {
+  '2026-12-21': [
+    { date: '2026-12-21', medId: 1 },
+    { date: '2026-12-21', medId: 2 }
+  ],
+  '2026-12-22': [ { date: '2026-12-22', medId: 1 } ]
+}
+5. 12/21 개수: 2
 ```
-`t`, `n`, `byDate`, `pluck(records, 'medId')`에 마우스를 올려 추론된 타입을 확인해요. `pluck(records, 'medID')`처럼 키를 틀리게 쓰면 어떻게 되는지도 해 봐요.
+항목마다 `console.log`가 있어서 번호(1~5)로 결과를 맞춰 볼 수 있어요. 주석의 예상 출력과 비교해 보세요. `a`, `t`, `n`, `byDate`, `pluck(records, 'medId')`에 마우스를 올려 추론된 타입을 확인해요. `pluck(records, 'medID')`처럼 키를 틀리게 쓰면 어떻게 되는지도 해 봐요.
 
 ## 직접 해보기
 - `function countBy<T>(list: T[], keyOf: (item: T) => string): Record<string, number>`: 키별 개수 세기. 복용 기록을 시간대(`'08'`, `'13'`…)별로 세는 데 써 봐요.
