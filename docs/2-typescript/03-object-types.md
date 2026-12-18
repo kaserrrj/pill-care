@@ -3,7 +3,7 @@
 ## 목표
 - `interface`와 `type`으로 객체 모양을 정의할 수 있다
 - **구조적 타이핑**이 Java의 방식과 어떻게 다른지 설명할 수 있다
-- 약(Medication) 타입 초안을 만든다
+- interface·type·확장 문법을 직접 써 본다
 
 ## 건너뛰기 체크
 1. `interface A { name: string }`를 선언한 적 없는 객체를 `A` 자리에 넣을 수 있을까?
@@ -259,10 +259,10 @@ npm run check
 ```
 `// ❌` 줄 두 개도 하나씩 풀어 에러를 확인해요. 특히 `colr` 줄과 `printName(fromForm)` 줄의 차이(리터럴 직접 vs 변수)를 꼭 비교해 보세요.
 
-## 직접 해보기: 약 타입 초안 (`src/03-medication-draft.ts`)
-앱에 필요한 약 정보를 `interface Medication`으로 직접 설계해 보세요. 정답은 없고, 모듈 ⑥에서 `shared/`로 옮기며 다듬어요.
-- 생각할 거리: 이름, 1회 용량(숫자 + 단위?), 1회 몇 정, 메모, 등록일, 복용 시작일·종료일(없을 수도), 식약처 품목 코드(검색으로 등록한 경우만)
-- 날짜는 `Date` 대신 `'2026-12-21'` 같은 **문자열**로 두는 걸 추천해요. 서버와 JSON으로 주고받을 때 `Date`는 문자열로 바뀌어 버려요.
+## 직접 해보기: 약 타입 연습 (`src/03-medication-draft.ts`)
+오늘 배운 문법을 손에 익히는 연습이에요. 어떤 필드가 필요한지는 3단계 화면·DB 설계(`docs/3-design`)에서 정하니까, 여기서는 **문법만** 써 보면 돼요.
+- `interface Medication`을 만들고 필수 속성, 선택 속성(`?`), `readonly` 속성을 각각 하나 이상 넣기
+- `extends`로 확장한 interface 하나, `type`으로 만든 유니온이나 함수 타입 하나
 - 약 2개를 만들어 `console.log` 하고 `npm run check` 통과시키기
 
 ## 자주 막히는 곳
@@ -273,7 +273,7 @@ npm run check
 ## 체크포인트
 - [ ] 위 실행 결과가 똑같이 나오고 `npm run check` 통과
 - [ ] "구조적 타이핑"을 Java와 비교해 한두 문장으로 설명할 수 있다
-- [ ] 약 타입 초안을 커밋했다 (`feat(playground): 약 타입 초안`)
+- [ ] 약 타입 연습을 커밋했다 (`feat(playground): 객체 타입 연습`)
 
 ## 링크 (2026-12-17 확인, TypeScript 7.0.2)
 - 핸드북 Object Types: https://www.typescriptlang.org/docs/handbook/2/objects.html
@@ -287,6 +287,6 @@ npm run check
 ```markdown
 ### ③ 객체 타입과 구조적 타이핑
 - 구조적 타이핑을 Java와 비교해 내 말로:
-- 내 Medication 초안에 넣은 속성과 이유:
+- interface와 type을 어떻게 나눠 쓰는지 (내 말로):
 - 막혔던 점과 해결:
 ```
