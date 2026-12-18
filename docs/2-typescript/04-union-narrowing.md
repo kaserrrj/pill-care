@@ -150,6 +150,17 @@ function fail(message: string): never { throw new Error(message); }
 - `Kind`에 `'WEEKLY'`를 추가하고 처리를 빼먹으면 → `k`가 `'WEEKLY'`로 남아요 → `Type '"WEEKLY"' is not assignable to type 'never'` ❌
 - 에러 문구 안의 `'WEEKLY'`가 곧 **"빠뜨린 경우"** 예요.
 
+**`return check` 대신 `return k`라고 써도 될까?** 실행 동작은 같아요. 모든 경우를 처리했다면 그 줄에는 실제로 도달하지 않으니까요. 차이는 **경우를 빠뜨렸을 때** 나요. `Kind`에 `'WEEKLY'`를 추가했다고 해 볼게요.
+```ts
+// A. never 변수를 거침
+const check: never = k; // ❌ 'WEEKLY'를 never에 넣을 수 없음 → 빠뜨린 걸 알려 줌
+return check;
+
+// B. 바로 return k
+return k;               // 에러 없음 → 'WEEKLY'가 그대로 반환됨 (반환 타입이 string이라 통과)
+```
+B는 실제로 `npm run check`가 조용히 통과하고, 실행하면 `'WEEKLY'`라는 글자가 그대로 화면에 나가요(확인함). 그러니까 **빠뜨림을 잡는 건 `const check: never = k;` 줄**이에요. `return check`는 함수 모양을 맞추려고 붙인 것뿐이에요. 그래서 실무에서는 이 두 줄을 아래 `assertNever(k)` 한 줄로 써요.
+
 **실무 패턴: `assertNever` 함수.** 완전성 검사를 함수 하나로 만들어 switch마다 `default: return assertNever(x);`로 써요. 컴파일 때는 빠뜨린 경우를 잡고, 서버가 모르는 값(`'WEEKLY'`)을 보내는 것처럼 실행 중에 예상 못 한 값이 오면 에러로 알려 줘요.
 
 `src/04-never.ts`:
