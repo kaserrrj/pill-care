@@ -29,6 +29,65 @@ flowchart LR
 
 Java와 비교하면: Java도 제네릭 타입은 컴파일 후 지워지지만(타입 소거), 클래스 정보는 실행 중에도 남아 있죠(`instanceof`, 리플렉션). TS는 **모든** 타입이 지워진다고 생각하면 돼요.
 
+### 원리 2: tsc와 node는 각각 무엇을 하나
+```mermaid
+flowchart LR
+  S["01-hello.ts"] --> P["① 파싱<br/>코드를 구문 트리로"]
+  P --> C["② 타입 검사<br/>(tsc만 함)"]
+  P --> E["③ 타입 지우기·출력"]
+  C -->|"에러 목록"| R1["npm run check 결과"]
+  E -->|"tsc: .js 파일로 저장"| R2["dist/01-hello.js"]
+  E -->|"node: 메모리에서 바로"| R3["V8이 실행"]
+```
+- **tsc**는 ①②③을 다 해요. 이번 연습장은 `noEmit`이라 ③의 파일 저장을 꺼 두고 ②만 써요.
+- **node**는 ①과 ③만 해요. 타입 표기 자리를 **공백으로 바꿔서** 지우기 때문에 줄·칸 번호가 원본과 같아요. 에러가 나면 `.ts` 파일의 줄 번호가 그대로 맞아요.
+- 그래서 둘의 역할은 "검사 담당"(tsc)과 "실행 담당"(node)이에요. 4단계 React에서는 Vite가 node 자리(지우고 실행)를 맡고, 검사는 여전히 tsc가 해요.
+
+### 원리 3: TS가 지켜 주지 못하는 곳
+타입 검사는 **코드 안에서** 값이 어떻게 흐르는지만 봐요. 아래 세 곳에서는 "타입은 맞다고 했는데 실제 값은 다른" 일이 생겨요.
+```ts
+// TS가 막아 주지 못하는 경우들
+
+interface Medication {
+  name: string;
+  doseMg: number;
+}
+
+// 1. 바깥에서 들어온 데이터: 타입을 "믿겠다"고 적었을 뿐, 실제 내용은 검사 안 됨
+const json = '{"name":"타이레놀","doseMg":"오백"}'; // 서버가 doseMg를 문자열로 보냄
+const med: Medication = JSON.parse(json); // JSON.parse는 any를 돌려줘서 그냥 통과
+console.log('1.', med.doseMg * 2); // NaN (컴파일 에러 없음)
+
+// 2. as(타입 단언): "내가 더 잘 알아"라고 검사를 건너뜀
+const fake = { name: '오메가3' } as Medication; // doseMg가 없는데 통과
+console.log('2.', fake.doseMg); // undefined
+
+// 3. any: 검사를 끄는 타입
+const anything: any = 123;
+console.log('3.', anything.toUpperCase?.()); // 컴파일 OK, 실행 때 메서드 없음 → undefined
+```
+```
+1. NaN
+2. undefined
+3. undefined
+```
+| 구멍 | 왜 생기나 | 대응 |
+|---|---|---|
+| 바깥 데이터(JSON, 서버 응답, localStorage) | 실행 때 들어오는 값은 컴파일 때 볼 수 없어요 | `unknown`으로 받고 확인(모듈 ②④의 타입 가드), 6단계 이후엔 서버에서 검증 |
+| `as` (타입 단언) | "내 말을 믿어"라고 검사를 건너뛰어요 | 거의 쓰지 않아요 |
+| `any` | 검사를 꺼요 | 쓰지 않아요 |
+
+**타입은 약속이고, 바깥에서 들어오는 값은 그 약속을 모른다**는 게 핵심이에요. Java는 JSON을 객체로 바꿀 때(Jackson) 타입이 안 맞으면 실행 중에 예외가 나지만, TS는 타입이 지워져서 그런 검사가 자동으로 없어요.
+
+### strict가 켜는 것들
+`"strict": true`는 여러 옵션의 묶음이에요. 자주 마주치는 것만:
+| 옵션 | 잡아 주는 것 | 에러 예 |
+|---|---|---|
+| `strictNullChecks` | null·undefined를 다른 타입에 못 넣음 | `'x' is possibly 'null'` |
+| `noImplicitAny` | 타입을 못 정한 매개변수를 any로 두지 않음 | `Parameter 'x' implicitly has an 'any' type` |
+| `strictFunctionTypes` 등 | 함수·클래스 관련 세부 검사 | |
+이 프로젝트에서 보는 null 관련 에러는 대부분 `strictNullChecks` 덕분이에요. Java의 NullPointerException을 컴파일 때 미리 막는 장치예요.
+
 ## 해설
 ### 왜 쓰나
 JS는 `med.nmae` 같은 오타나 `'3' * 숫자` 같은 실수를 실행해 봐야 알아요. TS는 코드를 쓰는 순간 편집기에 빨간 줄로 알려 주고, 자동완성도 정확해져요. React·React Native 코드도 전부 TS로 쓸 거라 이 단계가 기초가 돼요.
