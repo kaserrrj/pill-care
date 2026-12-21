@@ -1,0 +1,392 @@
+# 모듈 ④ 이벤트와 폼
+
+## 목표
+- 이벤트 핸들러를 **넘기는 것**과 **호출하는 것**의 차이를 안다
+- 이벤트 전파(버블링)와 `stopPropagation`, `preventDefault`를 쓸 수 있다
+- **제어 컴포넌트**(value + onChange)로 입력값을 state에 두고, 검사·제출할 수 있다
+- 자식(폼)이 부모에게 **콜백 props**로 결과를 알리는 구조를 만들 수 있다
+- 결과물: **약 등록 폼** `MedicationForm`
+
+## 건너뛰기 체크
+1. `onClick={save()}`와 `onClick={save}`와 `onClick={() => save(id)}`는 각각 언제 실행될까?
+2. `<form onSubmit={...}>`에서 `e.preventDefault()`를 빼면 무슨 일이 생길까?
+3. 입력칸에 `value={name}`만 주고 `onChange`를 안 주면 어떻게 될까?
+
+## 원리 1: 핸들러는 "넘기는" 것이다
+JSX의 `onClick`에는 **함수 자체**를 넘겨요. React가 클릭이 일어났을 때 그 함수를 대신 불러요.
+| 코드 | 의미 | 결과 |
+|---|---|---|
+| `onClick={handleClick}` | 함수를 넘김 | ✅ 클릭할 때 실행 |
+| `onClick={() => mark(id)}` | 인자를 넣어 부르는 **새 함수**를 넘김 | ✅ 클릭할 때 실행 (인자 필요할 때) |
+| `onClick={handleClick()}` | **지금 호출한 결과**를 넘김 | ❌ 렌더링할 때 바로 실행. 그 안에서 set을 하면 다시 렌더링 → 또 실행 → `Too many re-renders` |
+
+모듈 ③에서 "렌더링 중엔 부수 효과 금지"라고 했죠. **이벤트 핸들러는 부수 효과를 해도 되는 곳**이에요(state 변경, 서버 저장, 페이지 이동). 렌더링이 아니라 사용자의 행동 뒤에 실행되니까요.
+
+### 원리 2: 이벤트는 위로 올라간다 (버블링)
+클릭은 클릭한 요소에서 시작해 **부모, 조부모… 문서 끝까지** 차례로 전달돼요. 카드 전체에 클릭(상세 보기)을 걸고 그 안에 삭제 버튼을 두면, 삭제를 누를 때 카드 클릭도 같이 실행되는 이유예요.
+```mermaid
+flowchart BT
+  BTN["button 삭제<br/>① onClick 실행"] -->|"버블링"| DIV["div 카드<br/>② onClick 실행"]
+  DIV --> SEC["section"]
+  SEC --> ROOT["#root<br/>(React가 실제 리스너를 다는 곳)"]
+  BTN -.->|"e.stopPropagation()이면 여기서 멈춤"| X["✋"]
+```
+- `e.stopPropagation()`: 위로 올라가는 걸 멈춰요. "삭제 버튼 클릭은 카드 클릭이 아님"을 표현할 때.
+- `e.preventDefault()`: **브라우저의 기본 동작**을 막아요. 폼 제출 시 새로고침, 링크 클릭 시 페이지 이동 같은 것. 전파와는 별개예요.
+- React는 요소마다 리스너를 다는 대신 **루트(#root) 한 곳**에서 받아서 나눠 줘요(이벤트 위임). 그래서 핸들러가 받는 `e`는 브라우저 이벤트를 감싼 **SyntheticEvent**예요. 쓰는 법은 브라우저 이벤트와 거의 같아요(`e.target`, `e.preventDefault()`).
+
+### 원리 3: 제어 컴포넌트 — 입력값의 주인을 정한다
+입력칸의 값을 **누가 들고 있느냐**에 따라 두 방식이 있어요.
+```mermaid
+flowchart LR
+  subgraph CTRL["제어 컴포넌트 (이번 모듈)"]
+    K1["키 입력"] --> H1["onChange<br/>setValues(...)"]
+    H1 --> S1["state 변경"]
+    S1 --> R1["다시 렌더링<br/>value={values.name}"]
+    R1 --> I1["입력칸에 표시"]
+  end
+  subgraph UNC["비제어 (더 깊이 실습)"]
+    K2["키 입력"] --> I2["브라우저가 직접 입력칸 값 변경<br/>(React는 모름)"]
+    I2 --> F2["제출할 때<br/>FormData로 꺼냄"]
+  end
+```
+- **제어**: `value={state}` + `onChange={setState}`. 화면에 보이는 값 = 항상 state. 한 글자마다 검사, 다른 칸에 따라 바뀌기, 입력 막기(숫자만) 같은 걸 자유롭게 할 수 있어요. 대신 키 입력마다 렌더링돼요(보통 문제없음).
+- **비제어**: value를 안 주고(또는 `defaultValue`만) 브라우저에 맡겨요. 제출할 때 한 번에 읽어요. 코드가 짧아요.
+- `value`만 주고 `onChange`를 안 주면 **입력이 안 돼요.** React가 매 렌더링마다 value를 state 값으로 되돌리니까요(콘솔에 경고도 나와요).
+
+이 자료는 폼에 **제어 방식**을 기본으로 써요. 검사 메시지를 바로 보여 주고, 4단계 뒤로 갈수록 "입력값 → 계산 → 화면" 흐름이 같은 패턴이라 익혀 두면 좋아요.
+
+### 원리 4: 계산할 수 있는 건 state로 두지 않는다
+폼에서 가장 흔한 실수는 **state를 너무 많이 두는 것**이에요.
+| 이 값 | state로? | 이유 |
+|---|---|---|
+| 입력값 `name`, `doseMg`, `memo` | ✅ | 사용자가 바꾸는 원본 |
+| 제출 시도 여부 `submitted` | ✅ | 사용자의 행동 기록, 다른 데서 계산 불가 |
+| 에러 메시지 `errors` | ❌ **계산** | 입력값만 있으면 `validate(values)`로 언제든 나옴 |
+| 제출 가능 여부 `hasError` | ❌ **계산** | `errors`에서 나옴 |
+
+에러를 state로 따로 두면, 입력값을 바꿀 때마다 에러 state도 **잊지 않고** 같이 바꿔야 해요. 하나라도 빠뜨리면 화면과 데이터가 어긋나요. 렌더링할 때마다 계산하면 그런 일이 없어요. "**state는 최소한으로, 나머지는 렌더링 중에 계산**" — 모듈 ⑤⑦⑨에서도 계속 나와요.
+
+## 해설
+### 이벤트 핸들러 이름과 타입
+| 상황 | 쓰는 이름 | 타입 |
+|---|---|---|
+| 컴포넌트 안의 처리 함수 | `handleSubmit`, `handleChange` | |
+| 부모에게 받는 콜백 props | `onSubmit`, `onMark` (on + 동사) | `(input: X) => void` |
+| 클릭 | `onClick` | `MouseEvent<HTMLButtonElement>` |
+| 입력 변경 | `onChange` | `ChangeEvent<HTMLInputElement>` |
+| 폼 제출 | `onSubmit` | `FormEvent<HTMLFormElement>` |
+
+핸들러를 JSX 안에 화살표 함수로 바로 쓰면 TS가 `e`의 타입을 **문맥으로 추론**해요(2단계 ②). 핸들러를 따로 빼서 선언할 때만 위 타입을 적어요.
+
+### 입력칸 종류별 값
+| 입력 | 값 읽기 | 메모 |
+|---|---|---|
+| `<input>` / `<textarea>` | `e.target.value` | **항상 문자열**. `type="number"`여도 `'500'` |
+| `<input type="checkbox">` | `e.target.checked` | `value`가 아니라 `checked={...}`로 제어 |
+| `<select>` | `e.target.value` | `<select value={...}>`로 제어 |
+
+숫자 입력도 문자열이라 폼 전용 타입 `FormValues`(전부 string)를 두고, **제출할 때** `Number()`로 바꿔 `CreateMedicationInput`(2단계 ⑥에서 만든 타입)을 만들어요. 화면용 모양과 API용 모양을 나누는 거예요(3단계 "화면 데이터와 테이블 모양이 다른 이유"와 같은 생각).
+
+## 따라치기
+
+### 1. 약 등록 폼 `src/components/MedicationForm.tsx`
+```tsx
+// 모듈 ④ 약 등록 폼 (제어 컴포넌트 방식)
+import { useState, type FormEvent } from 'react';
+import { MAX_DOSE_MG, type CreateMedicationInput } from '@shared';
+
+interface MedicationFormProps {
+  // 부모에게 "등록 버튼 눌렸어요 + 입력값"을 알리는 콜백 props
+  onSubmit: (input: CreateMedicationInput) => void;
+}
+
+// 입력창 값은 항상 문자열이라 폼 전용 타입을 따로 둬요 (doseMg도 '' 가능)
+interface FormValues {
+  name: string;
+  doseMg: string;
+  memo: string;
+}
+
+const EMPTY: FormValues = { name: '', doseMg: '', memo: '' };
+
+// 검사 함수는 컴포넌트 바깥의 순수 함수로: 값 → 에러 메시지 목록
+function validate(v: FormValues): Partial<Record<keyof FormValues, string>> {
+  const errors: Partial<Record<keyof FormValues, string>> = {};
+  if (v.name.trim() === '') errors.name = '약 이름을 입력하세요';
+  const dose = Number(v.doseMg);
+  if (v.doseMg === '' || Number.isNaN(dose) || dose <= 0) errors.doseMg = '용량은 0보다 큰 숫자';
+  else if (dose > MAX_DOSE_MG) errors.doseMg = `용량은 ${MAX_DOSE_MG}mg 이하`;
+  return errors;
+}
+
+export function MedicationForm({ onSubmit }: MedicationFormProps) {
+  const [values, setValues] = useState<FormValues>(EMPTY);
+  const [submitted, setSubmitted] = useState(false); // 한 번 제출 시도한 뒤부터 에러 표시
+
+  // 에러는 state로 따로 두지 않고 "values에서 계산" (중복 state 줄이기)
+  const errors = validate(values);
+  const hasError = Object.keys(errors).length > 0;
+
+  // 입력창 하나에 핸들러 하나씩 만들지 않고, name 속성으로 어느 칸인지 구분
+  function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+    const { name, value } = e.target;
+    setValues((prev) => ({ ...prev, [name]: value }));
+  }
+
+  function handleSubmit(e: FormEvent<HTMLFormElement>) {
+    e.preventDefault(); // 브라우저 기본 동작(페이지 새로고침 + 서버로 전송)을 막음
+    setSubmitted(true);
+    if (hasError) return;
+    onSubmit({
+      name: values.name.trim(),
+      doseMg: Number(values.doseMg),
+      ...(values.memo.trim() && { memo: values.memo.trim() }), // 빈 메모는 아예 안 보냄
+    });
+    setValues(EMPTY); // 등록 후 비우기
+    setSubmitted(false);
+  }
+
+  return (
+    <form onSubmit={handleSubmit} noValidate>
+      <div>
+        <label htmlFor="name">약 이름</label>
+        {/* value + onChange = 제어 컴포넌트: 화면 값의 주인은 React state */}
+        <input id="name" name="name" value={values.name} onChange={handleChange} />
+        {submitted && errors.name && <p className="error">{errors.name}</p>}
+      </div>
+      <div>
+        <label htmlFor="doseMg">용량(mg)</label>
+        <input id="doseMg" name="doseMg" type="number" value={values.doseMg} onChange={handleChange} />
+        {submitted && errors.doseMg && <p className="error">{errors.doseMg}</p>}
+      </div>
+      <div>
+        <label htmlFor="memo">메모</label>
+        <textarea id="memo" name="memo" value={values.memo} onChange={handleChange} />
+      </div>
+      <button type="submit">등록</button>
+    </form>
+  );
+}
+```
+읽는 포인트:
+- `[name]: value`: **계산된 속성 이름**(JS). `name`이 `'doseMg'`면 `{ ...prev, doseMg: value }`가 돼요. 입력칸의 `name` 속성과 `FormValues`의 키 이름을 맞춰 둔 덕분이에요.
+- `Partial<Record<keyof FormValues, string>>`: "FormValues의 키마다 에러 문자열이 **있을 수도**" (2단계 ⑥ 유틸리티 타입).
+- `...(조건 && { memo })`: 조건이 거짓이면 `...''`(아무것도 안 펼침), 참이면 memo 필드를 추가해요. `memo?: string`이라 빈 문자열 대신 **필드 자체를 빼는** 게 타입 의도에 맞아요.
+- `noValidate`: 브라우저 기본 검사 말풍선을 끄고 우리 검사만 써요.
+- `<button type="submit">`: 폼 안의 버튼은 기본이 submit이지만 명시해 두면 읽기 쉬워요. 폼 안에 **제출이 아닌** 버튼을 두려면 `type="button"`을 꼭 적어요.
+
+### 2. 연습장 `src/lab/04-events.tsx`
+```tsx
+// 모듈 ④ 이벤트 연습장
+import { useState, type MouseEvent } from 'react';
+import type { CreateMedicationInput } from '@shared';
+import { MedicationForm } from '../components/MedicationForm.tsx';
+
+// ── 1. 이벤트 전파(버블링): 안쪽 → 바깥쪽 순서로 올라가요 ──
+function BubblingDemo() {
+  return (
+    <div className="box" onClick={() => console.log('3. 카드(바깥) 클릭')}>
+      카드 영역
+      <button
+        onClick={(e: MouseEvent<HTMLButtonElement>) => {
+          console.log('1. 삭제 버튼 클릭');
+          e.stopPropagation(); // 이 줄을 지우면 "카드 클릭"도 같이 찍혀요
+          console.log('2. 전파 멈춤');
+        }}
+      >
+        삭제
+      </button>
+    </div>
+  );
+}
+
+// ── 2. 핸들러를 "넘기기" vs "호출하기" ──
+function PassVsCall() {
+  const [n, setN] = useState(0);
+  return (
+    <p>
+      {/* ✅ 함수를 넘김: 클릭할 때 실행 */}
+      <button onClick={() => setN(n + 1)}>+1</button>
+      {/* ❌ onClick={setN(n + 1)} 는 렌더링 중에 바로 실행 → 무한 렌더링 에러 */}
+      <span> {n}</span>
+    </p>
+  );
+}
+
+export function EventsLab() {
+  const [registered, setRegistered] = useState<CreateMedicationInput[]>([]);
+  return (
+    <section>
+      <h1>이벤트와 폼</h1>
+      <h2>1. 버블링</h2>
+      <BubblingDemo />
+      <h2>2. 넘기기 vs 호출하기</h2>
+      <PassVsCall />
+      <h2>3. 약 등록 폼</h2>
+      {/* 자식(폼)이 onSubmit으로 알려 주면, 부모가 목록에 추가 */}
+      <MedicationForm onSubmit={(input) => setRegistered((prev) => [...prev, input])} />
+      <pre>{JSON.stringify(registered, null, 2)}</pre>
+    </section>
+  );
+}
+```
+`src/index.css`에 추가:
+```css
+/* 모듈 ④ 폼 */
+form div {
+  margin-bottom: 8px;
+}
+label {
+  display: block;
+  font-size: 0.9em;
+}
+.error {
+  color: crimson;
+  margin: 2px 0;
+  font-size: 0.85em;
+}
+.box {
+  border: 1px dashed #999;
+  padding: 8px;
+}
+```
+`App.tsx`에서 `EventsLab`으로 바꿔 끼워요.
+
+### 실행 결과 (실제 확인)
+| 한 것 | 결과 |
+|---|---|
+| `삭제` 클릭 | 콘솔 `1. 삭제 버튼 클릭`, `2. 전파 멈춤` (3번은 안 찍힘) |
+| 아무것도 안 쓰고 `등록` | 두 칸 밑에 `약 이름을 입력하세요`, `용량은 0보다 큰 숫자` |
+| 이름 `오메가3`, 용량 `5000` | 용량 밑에 `용량은 4000mg 이하` (입력하는 즉시 바뀜) |
+| 용량 `1000`, 메모 `아침` → `등록` | 폼이 비워지고 아래에 JSON 표시 |
+```json
+[
+  {
+    "name": "오메가3",
+    "doseMg": 1000,
+    "memo": "아침"
+  }
+]
+```
+`doseMg`가 `"1000"`(문자열)이 아니라 `1000`(숫자)인 걸 확인해요.
+
+```mermaid
+sequenceDiagram
+  participant U as 사용자
+  participant F as MedicationForm (자식)
+  participant L as EventsLab (부모)
+  U->>F: 입력 (onChange마다 setValues)
+  U->>F: 등록 클릭 → onSubmit 이벤트
+  F->>F: preventDefault, validate
+  F->>L: props.onSubmit({ name, doseMg, memo })
+  L->>L: setRegistered([...prev, input])
+  Note over L: 부모 다시 렌더링 → JSON 갱신
+  F->>F: setValues(EMPTY) → 폼 비움
+```
+폼은 "**무엇을** 입력받았는지"만 알리고, "**그걸로 뭘 할지**"(목록에 추가, 서버 저장)는 부모가 정해요. 모듈 ⑩에서 이 폼을 **한 글자도 안 고치고** 서버 저장 화면에 그대로 써요.
+
+## 더 깊이 (선택 실습 `src/lab/04-deeper.tsx`): React 19 폼 액션
+React 19부터 `<form action={함수}>`에 함수를 바로 넣을 수 있어요. state 없이 **비제어 입력 + FormData**로 같은 폼을 만들어 비교해 봐요.
+```tsx
+// 모듈 ④ 더 깊이: React 19 폼 액션 (비제어 입력 + FormData + useActionState)
+import { useActionState } from 'react';
+import { MAX_DOSE_MG } from '@shared';
+
+interface FormState {
+  message: string;
+  ok: boolean;
+}
+
+const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
+
+// 액션: (이전 상태, 폼 데이터) → 다음 상태. async여도 돼요
+async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
+  const name = String(formData.get('name') ?? '').trim(); // input의 name 속성으로 꺼냄
+  const doseMg = Number(formData.get('doseMg'));
+  if (!name) return { ok: false, message: '약 이름을 입력하세요' };
+  if (!(doseMg > 0 && doseMg <= MAX_DOSE_MG)) return { ok: false, message: `용량은 1~${MAX_DOSE_MG}mg` };
+  await sleep(500); // 서버 저장 흉내
+  return { ok: true, message: `${name} ${doseMg}mg 등록 완료` };
+}
+
+export function FormActionLab() {
+  // [마지막 결과 상태, form에 넣을 액션, 진행 중 여부]
+  const [state, formAction, isPending] = useActionState(registerAction, { ok: false, message: '' });
+  return (
+    // onSubmit + preventDefault 대신 action. 제출되면 React가 FormData를 만들어 액션을 부름
+    <form action={formAction}>
+      <h2>폼 액션 버전 (state 없이)</h2>
+      {/* value/onChange 없음 = 비제어 입력. 값은 브라우저(DOM)가 들고 있음 */}
+      <input name="name" placeholder="약 이름" />
+      <input name="doseMg" type="number" placeholder="용량" />
+      <button disabled={isPending}>{isPending ? '저장 중…' : '등록'}</button>
+      {state.message && <p className={state.ok ? 'notice' : 'error'}>{state.message}</p>}
+    </form>
+  );
+}
+```
+실제로 해 본 결과:
+| 한 것 | 결과 |
+|---|---|
+| 용량만 `500` 넣고 등록 | `약 이름을 입력하세요` 표시, **그리고 용량 칸이 비워짐** |
+| 이름·용량 넣고 등록 | 버튼이 `저장 중…`(비활성) → 0.5초 뒤 `타이레놀 500mg 등록 완료`, 입력칸 비워짐 |
+
+| 비교 | 제어 폼 (따라치기) | 폼 액션 (더 깊이) |
+|---|---|---|
+| 입력값 주인 | React state | 브라우저 DOM |
+| 값 읽는 때 | 매 입력 | 제출할 때 한 번 (`FormData`) |
+| 실시간 검사 | 쉬움 | 어려움 (제출해야 검사) |
+| 진행 중 표시 | 직접 state 관리 | `isPending` 기본 제공 |
+| 제출 후 | 직접 비움 | **자동으로 비워짐 (실패해도!)** |
+
+표의 마지막 줄이 함정이에요. 액션이 끝나면 React가 비제어 입력을 초기화해서, **검사 실패여도 사용자가 친 값이 사라져요.** 실무에선 실패 시 입력값을 state로 돌려주고 `defaultValue`로 다시 채우는 식으로 보완해요. 이 단계에서는 제어 폼을 쓰고, 폼 액션은 "이런 방식도 있다" 정도로 알아 두면 돼요.
+
+## 직접 해보기
+1. `MedicationForm`에 **식전/식후** 선택(`<select>`)을 추가해요. 값은 `MealTiming` 세 가지.
+
+   | 선택 | 제출되는 값 |
+   |---|---|
+   | (처음) | `'AFTER_MEAL'` (기본값) |
+   | 식전 | `'BEFORE_MEAL'` |
+   | 아무때나 | `'ANYTIME'` |
+
+   - 힌트: `FormValues`에 필드 추가, `handleChange`의 이벤트 타입에 `HTMLSelectElement` 추가. 단, `CreateMedicationInput`에는 mealTiming이 없어요(스케줄에 있음). `onSubmit`으로 어떻게 넘길지 고민해 보세요(타입을 넓히거나, 두 번째 인자로).
+2. 이름 칸에 **20자 제한**: 20자를 넘으면 에러 `이름은 20자 이하`, 그리고 글자 수 `(12/20)`을 칸 옆에 실시간으로. 글자 수를 state로 따로 두지 않아요.
+3. `BubblingDemo`에서 `stopPropagation`을 지우고 순서를 확인한 뒤, 카드 `div`의 `onClick`을 `onClickCapture`로 바꾸면 순서가 어떻게 되는지 확인해요(캡처 단계: 위에서 아래로).
+
+## 자주 막히는 곳
+- **등록 누르면 화면이 깜빡이고 다 사라짐** → `e.preventDefault()`를 빼먹어서 브라우저가 페이지를 새로 불렀어요.
+- **입력칸에 글자가 안 쳐짐** → `value`만 주고 `onChange`를 안 줬거나, `handleChange`에서 키 이름이 틀려서 state가 안 바뀌어요(`name` 속성 확인).
+- **콘솔 `A component is changing an uncontrolled input to be controlled`** → `value={undefined}`로 시작했다가 문자열이 됐어요. 초기값을 `''`로.
+- **`Too many re-renders`** → `onClick={setN(n + 1)}`. 화살표 함수로 감싸요.
+- **`e.target.value`가 숫자일 거라 생각** → 항상 문자열. `Number()` 변환, 빈 문자열 처리(`Number('') === 0` 주의).
+- **폼 안의 "취소" 버튼을 눌렀는데 제출됨** → `type="button"`을 안 적어서 기본값 submit.
+
+## 체크포인트
+- [ ] 약 등록 폼이 검사 메시지를 보여 주고, 통과하면 부모 목록에 **숫자 doseMg**로 추가된다
+- [ ] 핸들러 넘기기 vs 호출하기 차이를 설명할 수 있다
+- [ ] 제어 컴포넌트 흐름(입력 → onChange → state → 렌더링 → value)을 그릴 수 있다
+- [ ] 에러를 state로 두지 않은 이유를 말할 수 있다
+- [ ] 커밋: `feat(frontend): 약 등록 폼 (제어 컴포넌트)`
+
+## 링크 (2026-12-21 확인)
+- 이벤트에 응답하기: https://ko.react.dev/learn/responding-to-events
+- State를 사용해 Input 다루기: https://ko.react.dev/learn/reacting-to-input-with-state
+- State 구조 선택하기 (중복 state 피하기): https://ko.react.dev/learn/choosing-the-state-structure
+- `<input>` 참고서 (제어 입력): https://ko.react.dev/reference/react-dom/components/input
+- `<form>` 참고서 (action): https://ko.react.dev/reference/react-dom/components/form
+- useActionState: https://ko.react.dev/reference/react/useActionState
+- 🎥 생활코딩 React 2022 "이벤트"(한국어): https://opentutorials.org/module/5950/31267 · "생성 기능 구현"(폼 제출): https://opentutorials.org/module/5950/31269
+
+## 학습 기록 틀
+- **저장 파일**: `docs/study-log/4-react.md`
+- **파일 안 제목**: `### ④ 이벤트와 폼`
+- 커밋 메시지 예: `docs: 4단계 ④ 학습 기록`
+```markdown
+### ④ 이벤트와 폼
+- 제어 컴포넌트 흐름 (내 말로):
+- preventDefault와 stopPropagation의 차이:
+- state로 두지 않고 계산한 값과 이유:
+- 막혔던 점과 해결:
+```
