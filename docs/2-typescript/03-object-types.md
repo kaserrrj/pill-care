@@ -289,6 +289,70 @@ npm run check
 ```
 `// ❌` 줄 두 개도 하나씩 풀어 에러를 확인해요. 특히 `colr` 줄과 `printName(fromForm)` 줄의 차이(리터럴 직접 vs 변수)를 꼭 비교해 보세요.
 
+### 더 깊이 (선택 실습 `src/03-deeper.ts`)
+```ts
+// ── 1. 객체는 "참조"로 전달돼요: readonly는 얕고, const는 변수만 고정 ──
+interface Schedule {
+  readonly times: string[]; // times 변수(속성)를 다른 배열로 바꾸는 것만 막음
+}
+const sch: Schedule = { times: ['08:00'] };
+sch.times.push('20:00'); // 배열 내용 변경은 막지 못함
+// sch.times = []; // ❌ 속성 재할당은 readonly로 막힘
+console.log('1.', sch.times); // [ '08:00', '20:00' ]
+
+interface FrozenSchedule {
+  readonly times: readonly string[]; // 배열 내용까지 막으려면 readonly 배열
+}
+const frozen: FrozenSchedule = { times: ['08:00'] };
+// frozen.times.push('20:00'); // ❌ readonly string[]에는 push가 없음
+console.log('1.', frozen.times.length);
+
+// ── 2. 선택 속성 ?: "없음"과 "undefined를 넣음"은 실행 결과가 달라요 ──
+interface Med {
+  name: string;
+  memo?: string;
+}
+const a: Med = { name: '타이레놀' }; // memo 키가 아예 없음
+const b: Med = { name: '타이레놀', memo: undefined }; // 키는 있고 값이 undefined
+console.log('2.', 'memo' in a, 'memo' in b, JSON.stringify(a), JSON.stringify(b));
+
+// ── 3. interface에 메서드 모양도 적을 수 있어요 ──
+interface Formatter {
+  format(m: Med): string; // 메서드 문법
+  prefix: string;
+}
+const f: Formatter = {
+  prefix: '💊',
+  format(m) {
+    return `${this.prefix} ${m.name}`; // this = 이 객체
+  },
+};
+console.log('3.', f.format(a));
+
+// ── 4. class도 있지만, 데이터 모양에는 interface + 객체 리터럴을 써요 ──
+class MedClass {
+  name: string;
+  constructor(name: string) {
+    this.name = name;
+  }
+}
+const c: Med = new MedClass('오메가3'); // 클래스 인스턴스도 모양만 맞으면 Med로 통과(구조적 타이핑)
+console.log('4.', c.name, c instanceof MedClass, JSON.stringify(c));
+```
+```
+1. [ '08:00', '20:00' ]
+1. 1
+2. false true {"name":"타이레놀"} {"name":"타이레놀"}
+3. 💊 타이레놀
+4. 오메가3 true {"name":"오메가3"}
+```
+| 번호 | 알 수 있는 것 |
+|---|---|
+| 1 | 객체·배열은 **참조**로 다뤄져요(Java와 같아요). `readonly times`는 "다른 배열로 바꾸기"만 막고 **안의 내용**은 못 막아요. 내용까지 막으려면 `readonly string[]` |
+| 2 | `memo?`인 속성은 "키가 아예 없음"과 "키에 undefined"가 둘 다 허용돼요. 실행해 보면 `'memo' in` 결과가 달라요. JSON으로 보내면 undefined 속성은 빠져서 결과는 같아요 |
+| 3 | interface에 **메서드 모양**(`format(m: Med): string`)도 적을 수 있어요. 구현 안의 `this`는 그 객체예요 |
+| 4 | TS에도 `class`가 있어요. 클래스 인스턴스도 모양이 맞으면 interface 자리에 들어가요(구조적 타이핑). 하지만 서버와 주고받는 **데이터**는 JSON이 되면 클래스 정보가 사라지니, 이 프로젝트는 데이터 모양은 interface + 객체 리터럴로 써요. 클래스는 `ApiError` 같은 에러 타입(모듈 ⑧)에만 써요 |
+
 ## 직접 해보기: 약 타입 연습 (`src/03-medication-draft.ts`)
 오늘 배운 문법을 손에 익히는 연습이에요. 어떤 필드가 필요한지는 3단계 화면·DB 설계(`docs/3-design`)에서 정하니까, 여기서는 **문법만** 써 보면 돼요.
 - `interface Medication`을 만들고 필수 속성, 선택 속성(`?`), `readonly` 속성을 각각 하나 이상 넣기

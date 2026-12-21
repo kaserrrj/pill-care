@@ -31,6 +31,22 @@ flowchart LR
 | `T[K]` | T에서 키 K의 값 타입 | (해당 없음) |
 | `Record<string, T>` | 키가 string, 값이 T인 객체 | `Map<String, T>` 느낌 |
 
+### 원리 2: T는 어떻게 정해지나 (추론 과정)
+```mermaid
+flowchart TD
+  A["pair#lt;T#gt;(a: T, b: T) 호출"] --> B{"T를 직접 적었나?<br/>pair#lt;string#gt;(...)"}
+  B -->|"예"| C["적은 타입 사용"]
+  B -->|"아니오"| D["인자를 왼쪽부터 보며 후보 수집<br/>'08:00' → string"]
+  D --> E{"모든 인자가 후보에 맞나?"}
+  E -->|"예"| F["T = string 확정"]
+  E -->|"아니오 (20은 number)"| G["❌ 에러<br/>섞고 싶으면 #lt;string #124; number#gt; 직접 지정"]
+  C --> H["반환 타입에 T를 채워 넣음<br/>[string, string]"]
+  F --> H
+```
+- 대부분은 인자를 보고 TS가 알아서 정해요. 인자로 알 수 없을 때(빈 배열 `first([])`, 반환에만 T가 나오는 경우)만 `<타입>`을 직접 적어요.
+- 이미 쓰고 있던 `string[]`(= `Array<string>`), `Promise<number>`, `Map<string, number>`도 전부 제네릭 타입이에요. Java의 `List<String>`, `CompletableFuture<Integer>`와 같은 자리예요.
+- `<T = string>`처럼 **기본 타입**을 줄 수 있어요. 안 적으면 그 타입이 들어가요.
+
 ### 언제 제네릭을 쓰나
 - **같은 로직인데 다루는 타입만 다를 때**: 목록에서 찾기, 묶기, API 응답 껍데기, 상태 보관함. → 제네릭
 - 타입이 하나로 정해져 있으면 제네릭이 필요 없어요. `function totalMg(meds: Medication[])`처럼 그냥 써요. "나중에 쓸지도 몰라서" 미리 제네릭으로 만들면 읽기만 어려워져요.
@@ -146,6 +162,73 @@ npm run check
 5. 12/21 개수: 2
 ```
 항목마다 `console.log`가 있어서 번호(1~5)로 결과를 맞춰 볼 수 있어요. 주석의 예상 출력과 비교해 보세요. `a`, `t`, `n`, `byDate`, `pluck(records, 'medId')`에 마우스를 올려 추론된 타입을 확인해요. `pluck(records, 'medID')`처럼 키를 틀리게 쓰면 어떻게 되는지도 해 봐요.
+
+### 더 깊이 (선택 실습 `src/05-deeper.ts`)
+```ts
+// ── 1. 이미 쓰고 있던 제네릭들 ──
+const times: Array<string> = ['08:00']; // string[] 과 같은 것
+const later: Promise<number> = Promise.resolve(3); // 모듈 ⑦⑧의 Promise<T>
+const stock: Map<string, number> = new Map([['타이레놀', 10]]); // Java Map<K, V>와 같은 모양
+console.log('1.', times, await later, stock.get('타이레놀'));
+
+// ── 2. 추론은 "인자 여러 개를 보고 공통 타입"을 찾아요 ──
+function pair<T>(a: T, b: T): [T, T] {
+  return [a, b];
+}
+const p1 = pair('08:00', '20:00'); // T = string
+const p2 = pair<string | number>('08:00', 20); // 섞으려면 직접 지정
+// const p3 = pair('08:00', 20); // ❌ 첫 인자로 T = string이 정해져서 20은 안 됨
+console.log('2.', p1, p2);
+
+// ── 3. 기본 타입 매개변수: <T = 기본값> ──
+interface Page<T = string> {
+  items: T[];
+  total: number;
+}
+const names: Page = { items: ['타이레놀'], total: 1 }; // T 생략 → string
+const counts: Page<number> = { items: [1, 2], total: 2 };
+console.log('3.', names.items, counts.total);
+
+// ── 4. 제네릭 interface로 "저장소" 모양 정의 (8단계 서버/로컬 모드의 뼈대) ──
+interface Repository<T extends { id: number }> {
+  findAll(): Promise<T[]>;
+  findById(id: number): Promise<T | undefined>;
+  save(item: T): Promise<void>;
+}
+
+interface Medication {
+  id: number;
+  name: string;
+}
+
+// 메모리에 저장하는 구현 하나 (같은 interface로 서버 구현, SQLite 구현도 만들 수 있음)
+function memoryRepository<T extends { id: number }>(): Repository<T> {
+  const items = new Map<number, T>();
+  return {
+    async findAll() {
+      return [...items.values()];
+    },
+    async findById(id) {
+      return items.get(id);
+    },
+    async save(item) {
+      items.set(item.id, item);
+    },
+  };
+}
+
+const medRepo = memoryRepository<Medication>();
+await medRepo.save({ id: 1, name: '타이레놀' });
+await medRepo.save({ id: 2, name: '오메가3' });
+console.log('4.', (await medRepo.findAll()).length, (await medRepo.findById(2))?.name);
+```
+```
+1. [ '08:00' ] 3 10
+2. [ '08:00', '20:00' ] [ '08:00', 20 ]
+3. [ '타이레놀' ] 2
+4. 2 오메가3
+```
+4번 `Repository<T>`가 이 단계에서 제일 중요한 그림이에요. **"저장소가 할 수 있는 일"을 제네릭 interface로 정해 두고, 구현은 갈아 끼우는** 구조예요. Spring의 `JpaRepository<T, ID>`와 같은 발상이에요. 8단계 앱의 서버 모드(API 호출) / 로컬 모드(SQLite)가 바로 이 interface 하나에 구현 두 개로 만들어져요.
 
 ## 직접 해보기
 - `function countBy<T>(list: T[], keyOf: (item: T) => string): Record<string, number>`: 키별 개수 세기. 복용 기록을 시간대(`'08'`, `'13'`…)별로 세는 데 써 봐요.

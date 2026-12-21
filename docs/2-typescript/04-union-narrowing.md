@@ -321,6 +321,67 @@ ANYTIME
 ```
 `npm run check` → `default`의 `const unreachable: never = s;`에서 에러가 나요. "AS_NEEDED를 처리 안 했다"는 뜻이에요. `case 'AS_NEEDED': return '필요할 때';`를 추가하면 에러가 사라져요.
 
+### 더 깊이 (선택 실습 `src/04-deeper.ts`)
+```ts
+// ── 1. 대입으로도 좁혀져요 (제어 흐름 분석) ──
+let nextDose: string | null = null;
+// console.log(nextDose.length); // ❌ 'nextDose' is possibly 'null' (아직 null)
+nextDose = '19:00'; // 대입 직후: TS는 nextDose를 string으로 봄
+console.log('1.', nextDose.length); // ✅ 확인 없이 OK
+
+function later(): void {
+  // 함수 안에서는 언제 불릴지 모르니 선언한 타입(string | null)으로 돌아가요
+  console.log('1. later:', nextDose?.length);
+}
+later();
+
+// ── 2. 사용자 정의 타입 가드: x is T ──
+interface Medication {
+  name: string;
+  doseMg: number;
+}
+// 반환 타입 "value is Medication": true를 돌려주면 그 값이 Medication이라고 TS에 알려 줌
+function isMedication(value: unknown): value is Medication {
+  return (
+    typeof value === 'object' &&
+    value !== null &&
+    'name' in value &&
+    typeof value.name === 'string' &&
+    'doseMg' in value &&
+    typeof value.doseMg === 'number'
+  );
+}
+
+const fromServer: unknown = JSON.parse('{"name":"타이레놀","doseMg":500}');
+const broken: unknown = JSON.parse('{"name":"오메가3","doseMg":"천"}');
+for (const v of [fromServer, broken]) {
+  if (isMedication(v)) {
+    console.log('2. 통과:', v.name, v.doseMg * 2); // 여기선 v: Medication
+  } else {
+    console.log('2. 형식이 이상한 데이터:', v);
+  }
+}
+
+// ── 3. 배열 filter와 타입 가드 ──
+const raw = [fromServer, broken, null];
+const meds = raw.filter(isMedication); // Medication[] 로 좁혀짐
+console.log('3.', meds.length, meds[0]?.name);
+```
+```
+1. 5
+1. later: 5
+2. 통과: 타이레놀 1000
+2. 형식이 이상한 데이터: { name: '오메가3', doseMg: '천' }
+3. 1 타이레놀
+```
+**1. 대입으로도 좁혀져요(제어 흐름 분석).** TS는 if뿐 아니라 **대입**도 따라가요. `let nextDose: string | null = null` 직후엔 null로, `nextDose = '19:00'` 직후엔 string으로 봐요. 그래서 바로 다음 줄에서는 확인 없이 `.length`가 돼요. 하지만 다른 함수 안에서는 언제 불릴지 모르니 선언한 타입(`string | null`)으로 돌아가요. 예제에서 null 에러가 "안 나서" 헷갈렸던 이유가 이거예요.
+
+**2. 사용자 정의 타입 가드 `value is T`.** 확인 로직이 길면 함수로 빼요. 반환 타입을 `value is Medication`으로 적으면, 그 함수가 true를 돌려준 if 블록 안에서 TS가 값을 `Medication`으로 좁혀 줘요.
+- 서버 JSON처럼 **바깥에서 들어온 `unknown` 값을 검사**하는 정석이에요(모듈 ①의 "TS가 지켜 주지 못하는 곳"을 메우는 방법).
+- 주의: TS는 함수 **안의 확인이 맞는지는 검사하지 않아요.** `return true`만 써도 통과해요. 확인 로직을 정확히 쓰는 건 우리 몫이에요.
+
+**3. `filter`와 함께 쓰기.** `raw.filter(isMedication)`의 결과는 `Medication[]`로 좁혀져요. TS 5.5부터는 `list.filter((x) => x !== null)` 같은 간단한 화살표 함수도 알아서 타입 가드로 추론해요.
+
 ## 직접 해보기: 유니온·좁히기 연습 (`src/04-practice.ts`)
 문법 연습이에요. 실제 필드는 3단계 설계에서 정해요.
 - 알림 종류를 판별 유니온으로 만들어 보기: `kind`가 `'DOSE'`(약 이름·시각), `'REFILL'`(남은 개수), `'NOTICE'`(문구) 셋 중 하나. 각 경우 필드는 자유

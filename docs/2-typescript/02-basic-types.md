@@ -20,6 +20,63 @@ flowchart TD
 - **함수 매개변수**는 값이 들어오기 전이라 추론할 수 없어요. 여기는 꼭 적어요.
 - 규칙 하나로 정리: **경계(함수 매개변수, 외부에서 들어오는 값)는 적고, 안쪽은 추론에 맡긴다.**
 
+### 원리 2: 타입은 "들어갈 수 있는 값의 집합"
+```mermaid
+flowchart TD
+  U["unknown<br/>(모든 값)"] --> SN["string | null"]
+  U --> N["number"]
+  SN --> S["string"]
+  S --> T["'BEFORE_MEAL' | 'AFTER_MEAL'"]
+  T --> A["'AFTER_MEAL'<br/>(값 하나)"]
+  N --> F["500<br/>(값 하나)"]
+  A --> NV["never<br/>(빈 집합)"]
+  F --> NV
+```
+위로 갈수록 큰 집합이에요. 대입 규칙은 하나예요. **작은 집합의 값은 큰 집합 변수에 넣을 수 있고, 반대는 안 돼요.**
+```ts
+// 타입 = "들어갈 수 있는 값의 집합"
+
+// ── 1. 작은 집합 → 큰 집합에는 넣을 수 있어요 ──
+const fiveHundred: 500 = 500; // 값 하나짜리 집합 {500}
+const dose: number = fiveHundred; // {500} ⊂ number → OK
+// const back: 500 = dose; // ❌ number 전체를 {500}에 넣을 수는 없음
+
+type Timing = 'BEFORE_MEAL' | 'AFTER_MEAL'; // 값 2개짜리 집합
+const t: Timing = 'AFTER_MEAL';
+const s: string = t; // Timing ⊂ string → OK
+// const t2: Timing = s; // ❌ string 전체를 2개짜리에 넣을 수 없음
+
+function toLabel(maybe: string | null): string {
+  const asIs: string | null = s; // string ⊂ string | null → OK
+  // const sure: string = maybe; // ❌ null이 섞인 더 큰 집합을 string에 넣을 수 없음
+  return maybe ?? asIs ?? '';
+}
+
+// ── 2. 양 끝: unknown = 전체 집합, never = 빈 집합 ──
+const anyValue: unknown = dose; // 무엇이든 unknown에 넣을 수 있음
+// const n: number = anyValue; // ❌ 전체 집합을 number로 줄일 수는 없음 (확인 필요)
+
+// ── 3. 넓히기(widening): let은 넓게, const는 좁게 ──
+let a = 'mg'; // string (나중에 다른 문자열이 올 수 있으니)
+const b = 'mg'; // 'mg'
+const obj = { unit: 'mg' }; // { unit: string } (객체 속성은 바뀔 수 있으니 넓게)
+const fixed = { unit: 'mg' } as const; // { readonly unit: 'mg' }
+a = 'ml';
+console.log(dose, s, toLabel(null), anyValue, a, b, obj.unit, fixed.unit);
+```
+- `500`, `'AFTER_MEAL'`처럼 **값 하나도 타입**이 될 수 있어요(리터럴 타입). `const`로 선언한 값이 이 타입이 돼요.
+- `A | B`는 합집합이라 더 커져요. 그래서 `string | null`을 `string`에 바로 못 넣고 null을 걸러야 해요(모듈 ④ 좁히기 = 집합을 줄이는 과정).
+- `unknown`은 전체 집합이라 뭐든 넣을 수 있지만, 꺼내 쓰려면 확인해서 줄여야 해요. `never`는 빈 집합이에요(모듈 ④).
+- `any`는 이 그림 밖에 있어요. 어디에나 넣을 수 있고 어디로나 꺼낼 수 있어서, 이 규칙 자체를 꺼 버려요.
+
+Java로 치면 상속 관계에서 자식 객체를 부모 타입 변수에 넣을 수 있는 것(업캐스팅)과 같은 방향이에요. TS는 클래스가 아니라 **값의 범위**로 판단한다는 점이 달라요.
+
+### 넓히기(widening)와 `as const`
+- `let a = 'mg'` → `string`: let은 나중에 다른 문자열이 올 수 있어서 **넓게** 추론해요.
+- `const b = 'mg'` → `'mg'`: 바뀔 일이 없으니 **좁게**.
+- `const obj = { unit: 'mg' }` → `{ unit: string }`: 변수는 const여도 **속성은 바뀔 수 있어서** 넓게 추론해요.
+- `{ unit: 'mg' } as const` → `{ readonly unit: 'mg' }`: "이 값 그대로 고정"이라는 표시예요. 모듈 ④에서 값 목록으로 유니온 타입을 뽑을 때 써요.
+
 ## 해설
 | 타입 | 예 | 메모 |
 |---|---|---|

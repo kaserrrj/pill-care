@@ -31,6 +31,45 @@ Promise.all      getMedications ████████
                  getTodayRecords ████████                             ≈ 300ms
 ```
 
+### 원리 2: async/await는 then 체인을 다시 쓴 것
+같은 일을 하는 두 함수예요. 아래 실습 `08-deeper.ts`의 1·2번이에요.
+```ts
+async function load() {            //   function loadThen() {
+  console.log('시작');             //     console.log('시작');
+  await sleep(10);                 //     return sleep(10).then(() => {
+  console.log('재개');             //       console.log('재개');
+  return '완료';                   //       return '완료';
+}                                  //     });
+                                   //   }
+```
+- `await` 아래 줄들이 통째로 `.then(() => { ... })` 안으로 들어간 모양이에요. 그래서 원리는 모듈 ⑦과 같아요.
+- **첫 `await` 전까지는 동기**로 실행돼요. `load()`를 부르면 '시작'은 바로 찍히고, `await`를 만나는 순간 Promise를 돌려주며 호출한 쪽으로 돌아가요.
+- 호출하는 쪽에서 `await`를 안 붙이면 결과가 아니라 **Promise 객체**를 받고 바로 다음 줄로 가요. "왜 값이 `Promise { <pending> }`이지?"의 원인이에요.
+
+### 원리 3: 에러가 흐르는 길
+```mermaid
+flowchart LR
+  A["getMedication() 안에서<br/>throw new ApiError(404)"] -->|"async라서"| B["반환한 Promise가<br/>rejected 상태"]
+  B -->|"await가 풀면서"| C["호출한 줄에서<br/>다시 throw"]
+  C --> D{"try/catch 안인가?"}
+  D -->|"예"| E["catch (e: unknown)"]
+  D -->|"아니오"| F["이 async 함수의 Promise도 rejected<br/>→ 그 호출자로 전파"]
+  F -->|"끝까지 아무도 안 잡으면"| G["unhandled rejection<br/>Node 프로세스 종료 (모듈 ⑦)"]
+```
+- Java의 예외가 호출 스택을 타고 올라가는 것과 같은 모양이에요. 다만 비동기에서는 **`await`가 있는 곳에서만** 예외가 "다시 던져져요". `await` 없이 Promise를 넘기면 try/catch를 그냥 지나쳐요(아래 실습 3번, 아주 흔한 버그예요).
+- 그래서 try 안에서 Promise를 돌려줄 때는 `return await f()`로 써요. `return f()`면 그 함수의 catch가 실패를 못 잡아요.
+
+### Java와 비교
+| Java | TS/JS | 차이 |
+|---|---|---|
+| `CompletableFuture<T>` | `Promise<T>` | 거의 같은 개념 |
+| `.thenApply(...)`, `.exceptionally(...)` | `.then(...)`, `.catch(...)` | 이름만 달라요 |
+| `future.join()` (스레드를 **막고** 기다림) | `await` (스레드를 **안 막고** 함수만 잠시 빠짐) | 핵심 차이 |
+| `CompletableFuture.allOf(...)` | `Promise.all([...])` | 같은 역할 |
+| `ExecutorService`로 스레드 여러 개 | 없음. I/O 대기만 겹치고 JS 코드는 한 스레드 | CPU 계산은 Promise.all로 빨라지지 않아요 |
+
+마지막 줄이 중요해요. `Promise.all`이 빠른 건 **기다리는 시간이 겹치기** 때문이에요. 무거운 계산 두 개를 Promise.all로 묶어도 한 스레드에서 차례로 돌아서 빨라지지 않아요.
+
 ## 해설
 | 상황 | 쓰는 것 |
 |---|---|
@@ -163,6 +202,93 @@ npm run check
 성공 약3
 ```
 > `class ApiError`에서 `constructor(public status: number)`처럼 줄여 쓰는 문법(매개변수 프로퍼티)은 Node의 `.ts` 바로 실행에서 안 돼서, 필드를 따로 선언했어요.
+
+### 더 깊이 (선택 실습 `src/08-deeper.ts`)
+```ts
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+// ── 1. async 함수는 첫 await 전까지는 "동기"로 실행돼요 ──
+async function load(): Promise<string> {
+  console.log('1-b. load 시작 (아직 동기)');
+  await sleep(10); // 여기서 함수를 빠져나감
+  console.log('1-d. await 이후 재개');
+  return '완료';
+}
+console.log('1-a. 호출 전');
+const pending = load(); // await 없이 부르면 Promise만 받고 바로 다음 줄로
+console.log('1-c. 호출 직후:', pending instanceof Promise); // true
+await pending;
+
+// ── 2. 같은 함수를 then으로 쓰면 (async/await가 해 주는 일) ──
+function loadThen(): Promise<string> {
+  console.log('2-a. loadThen 시작');
+  return sleep(10).then(() => {
+    console.log('2-b. then 안에서 재개');
+    return '완료';
+  });
+}
+console.log('2-c. 결과:', await loadThen());
+
+// ── 3. await를 빼먹으면 try/catch가 못 잡아요 ──
+async function failLater(): Promise<never> {
+  await sleep(10);
+  throw new Error('저장 실패');
+}
+
+async function saveWrong(): Promise<string> {
+  try {
+    return failLater(); // ❗ await 없이 Promise를 그대로 return → 이 try 밖에서 실패
+  } catch {
+    return '여기 안 옴';
+  }
+}
+async function saveRight(): Promise<string> {
+  try {
+    return await failLater(); // await 해야 실패가 이 try 안에서 터짐
+  } catch (e: unknown) {
+    return `잡음: ${e instanceof Error ? e.message : e}`;
+  }
+}
+console.log('3-a.', await saveRight());
+await saveWrong().catch((e: unknown) => {
+  console.log('3-b. saveWrong의 catch를 지나쳐 바깥에서 잡힘:', e instanceof Error ? e.message : e);
+});
+
+// ── 4. 시간 제한: 먼저 끝나는 쪽을 택하는 Promise.race ──
+function withTimeout<T>(p: Promise<T>, ms: number): Promise<T> {
+  const timeout = new Promise<never>((_, reject) => {
+    setTimeout(() => reject(new Error(`${ms}ms 초과`)), ms);
+  });
+  return Promise.race([p, timeout]);
+}
+const slow = sleep(300).then(() => '느린 응답');
+try {
+  console.log(await withTimeout(slow, 100));
+} catch (e: unknown) {
+  console.log('4.', e instanceof Error ? e.message : e); // 4. 100ms 초과
+}
+```
+```bash
+node src/08-deeper.ts
+```
+```
+1-a. 호출 전
+1-b. load 시작 (아직 동기)
+1-c. 호출 직후: true
+1-d. await 이후 재개
+2-a. loadThen 시작
+2-b. then 안에서 재개
+2-c. 결과: 완료
+3-a. 잡음: 저장 실패
+3-b. saveWrong의 catch를 지나쳐 바깥에서 잡힘: 저장 실패
+4. 100ms 초과
+```
+| 번호 | 알 수 있는 것 |
+|---|---|
+| 1 | 1-b가 1-c보다 먼저 찍혀요. 첫 await 전까지는 동기예요 |
+| 2 | then으로 쓴 버전도 똑같이 동작해요 |
+| 3 | `return failLater()`는 try 안에 있어도 실패를 못 잡아요. `return await`여야 잡아요 |
+| 4 | `Promise.race`로 시간 제한을 걸 수 있어요(제네릭 `withTimeout<T>`, 모듈 ⑤). 실제 fetch에서는 `AbortController`로 요청 자체를 취소하는 방법을 4단계에서 써요 |
 
 ## 직접 해보기: 오늘 복용 목록 불러오기
 모듈 ⑥에서 만든 `shared/src` 타입을 import 해서 `src/08-today.ts`를 만들어요.
