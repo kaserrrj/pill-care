@@ -220,6 +220,24 @@ import { MAX_DOSE_MG } from '../../../shared/src/index.js';
 ## 따라치기
 ### 1) shared 패키지 표시
 `shared/.gitkeep`을 지우고 `shared/package.json`을 만들어요. 이 폴더도 ES 모듈이라는 표시예요.
+
+**설명용** (주석이 있어서 이대로 복사하면 안 돼요):
+```jsonc
+{
+  // 패키지 이름. @이름/ 은 "범위(scope)" 표시로, 우리 프로젝트 소속이라는 뜻 (Java의 groupId 느낌)
+  // 4단계 이후 웹·앱이 이 이름으로 shared를 가져다 쓸 수 있게 미리 정해 둬요
+  "name": "@pill-care/shared",
+
+  // npm 공개 저장소에 실수로 올리는(publish) 걸 막는 안전장치. 우리만 쓰는 내부 패키지라서 true
+  "private": true,
+
+  // 이 폴더의 .ts/.js 파일을 ES 모듈(import/export)로 다루라는 표시
+  // 없으면 Node·TS가 옛 방식(CommonJS, require)으로 보고 export 문에서 에러를 내요
+  "type": "module"
+}
+```
+
+**실제로 만들 파일** (이걸 복사하세요):
 ```json
 {
   "name": "@pill-care/shared",
@@ -227,6 +245,8 @@ import { MAX_DOSE_MG } from '../../../shared/src/index.js';
   "type": "module"
 }
 ```
+- `package.json`은 **순수 JSON**이라 주석을 넣으면 npm이 읽다가 에러가 나요. 그래서 설명은 위처럼 따로 봐요(`tsconfig.json`은 주석을 허용하는 예외예요).
+- `version`, `scripts`, `dependencies`가 없는 이유: 배포도 안 하고, 실행할 스크립트도, 설치할 라이브러리도 없는 **타입 모음 폴더**라서 이 세 줄이면 충분해요. playground의 package.json(모듈 ①)은 tsc를 설치하고 실행해야 해서 `devDependencies`, `scripts`가 있었던 거예요.
 > 이게 없으면 `A top-level 'export' modifier cannot be used ... in a CommonJS module` 에러가 나요(아래 "자주 막히는 곳").
 
 ### 2) `shared/src/medication.ts`
