@@ -42,6 +42,38 @@ Java와 비교하면: Spring MVC는 요청마다 스레드를 주고 I/O에서 �
 
 > 참고: Node의 이벤트 루프는 내부적으로 타이머·I/O 등 단계(phase)가 더 나뉘어 있어요. 이 단계에선 위 3줄 규칙으로 충분하고, 더 궁금하면 아래 링크의 Node 공식 문서를 보세요.
 
+### 원리 2: 그럼 기다리는 일은 누가 하나 (엔진과 런타임)
+"스레드가 하나"인 건 **JS 코드를 실행하는 엔진(V8)** 이야기예요. 기다리는 일은 엔진 바깥의 **런타임**이 맡아요.
+```mermaid
+flowchart TB
+  subgraph Runtime["Node 런타임"]
+    subgraph V8["V8 엔진 (JS 실행, 스레드 1개)"]
+      CS["콜 스택"]
+    end
+    LU["libuv (Node의 비동기 담당)<br/>이벤트 루프 + 큐"]
+    TP["스레드 풀 (기본 4개)<br/>파일 읽기, 암호화, DNS"]
+  end
+  OS["운영체제<br/>네트워크 소켓 대기 (epoll, IOCP)"]
+  CS -->|"fs.readFile, fetch 요청"| LU
+  LU -->|"파일 I/O"| TP
+  LU -->|"네트워크"| OS
+  TP -->|"끝나면 콜백을 큐에"| LU
+  OS -->|"응답 오면 큐에"| LU
+  LU -->|"콜 스택이 비면 꺼내서 실행"| CS
+```
+- **JS 코드는 한 줄씩 한 스레드에서** 실행되지만, 파일·네트워크 대기는 OS와 libuv 스레드 풀이 **병렬로** 처리해요. 결과만 큐를 통해 JS 스레드로 돌아와요.
+- 브라우저도 구조는 같아요. V8(크롬) 엔진에 libuv 대신 브라우저의 Web API(타이머, fetch, DOM 이벤트)가 붙어요.
+- 왜 JS를 한 스레드로 만들었나: JS는 원래 브라우저에서 화면(DOM)을 조작하는 언어였어요. 스레드 여러 개가 동시에 같은 버튼을 고치면 충돌하니까, **화면을 만지는 코드는 한 줄로 세운** 거예요. 대신 기다리는 일은 맡겨 두는 구조가 됐어요.
+
+### 원리 3: 끝까지 실행(run-to-completion)
+콜 스택에 올라간 함수는 **중간에 다른 콜백이 끼어들지 않고 끝까지** 실행돼요. 타이머가 시간이 됐어도 지금 함수가 끝날 때까지 기다려요(따라치기 9번이 그 예).
+- 좋은 점: 변수 두 줄을 읽고 쓰는 사이에 다른 코드가 값을 바꾸는 일이 없어요. Java처럼 `synchronized`나 락이 필요 없어요.
+- 대가: 한 콜백이 오래 걸리면 **전부 멈춰요**. 무거운 계산(큰 배열 정렬, 이미지 처리)은 잘게 나누거나 Worker로 따로 돌려요(React·RN에서 화면이 버벅이는 흔한 원인).
+- `await`는 예외예요. 함수가 거기서 **스스로 빠져나가는** 거라서 그 틈에 다른 콜백이 실행될 수 있어요(모듈 ⑧).
+
+### 마이크로태스크가 끝없이 생기면
+"마이크로태스크 큐를 **완전히** 비운 뒤 태스크 하나"라는 규칙 때문에, then 안에서 계속 새 then을 만들면 큐가 영영 안 비어서 **setTimeout이 영원히 실행되지 않아요**(굶주림, starvation). 반복 작업은 Promise로 무한히 잇지 말고 `setTimeout`으로 끊어서 다른 일이 끼어들 틈을 줘요.
+
 ## 해설: Promise
 **Promise = 나중에 값(또는 에러)이 들어올 상자.** 상태는 셋 중 하나예요.
 ```mermaid
@@ -126,6 +158,82 @@ npm run check
 9. 300ms 타이머가 실제로는 751ms 뒤 실행
 ```
 9번이 300ms가 아니라 ~750ms인 이유: 250ms에 실행된 타이머가 콜 스택을 0.5초 막았기 때문이에요(250 + 500). 위 그림의 "콜 스택이 비어야 다음 태스크"를 그대로 보여 줘요.
+
+### Promise 더 깊이 (선택 실습 `src/07-deeper.ts`)
+```ts
+// ── 1. new Promise의 실행 함수(executor)는 "바로" 실행돼요 ──
+console.log('1-a. 시작');
+const p = new Promise<string>((resolve) => {
+  console.log('1-b. executor 안: 동기로 바로 실행'); // 나중이 아니라 지금!
+  resolve('값');
+});
+p.then((v) => console.log('1-d. then:', v)); // then 콜백만 마이크로태스크
+console.log('1-c. new Promise 다음 줄');
+
+// ── 2. then은 "새 Promise"를 돌려줘요: 체인의 각 칸은 다른 Promise ──
+const p1 = Promise.resolve(1);
+const p2 = p1.then((n) => n + 1);
+console.log('2. p1 === p2 ?', p1 === p2); // false
+
+// ── 3. 에러는 다음 catch까지 then을 건너뛰어요 (Java의 예외 전파와 같은 모양) ──
+Promise.resolve('약 목록')
+  .then(() => {
+    throw new Error('파싱 실패');
+  })
+  .then(() => console.log('3. 여기는 건너뜀'))
+  .catch((e: unknown) => {
+    console.log('3. catch:', e instanceof Error ? e.message : e);
+    return '기본 목록'; // catch에서 값을 돌려주면 체인이 "정상"으로 복구
+  })
+  .then((v) => console.log('3. 복구 후 then:', v));
+
+// ── 4. then 안에서 Promise를 return 하면 "풀어서" 다음으로 넘겨요 ──
+Promise.resolve(1)
+  .then((n) => new Promise<number>((r) => setTimeout(() => r(n * 10), 50)))
+  .then((v) => console.log('4. 풀린 값:', v)); // Promise<number>가 아니라 10
+```
+```bash
+node src/07-deeper.ts
+```
+```
+1-a. 시작
+1-b. executor 안: 동기로 바로 실행
+1-c. new Promise 다음 줄
+2. p1 === p2 ? false
+1-d. then: 값
+3. catch: 파싱 실패
+3. 복구 후 then: 기본 목록
+4. 풀린 값: 10
+```
+| 번호 | 알 수 있는 것 |
+|---|---|
+| 1 | `new Promise(실행함수)`의 실행 함수는 **즉시 동기로** 실행돼요. 비동기가 되는 건 `then` 콜백뿐이에요 |
+| 2 | `then`은 매번 **새 Promise**를 만들어요. 그래서 `.then().then()` 체인이 가능해요 |
+| 3 | throw 하면 다음 `catch`까지 then을 **건너뛰어요**. catch에서 값을 return 하면 체인이 정상으로 돌아와요(Java의 try/catch 후 계속 진행과 같은 모양) |
+| 4 | then에서 Promise를 return 하면 **풀어서(기다려서)** 그 값을 다음으로 넘겨요. `Promise<Promise<T>>`는 생기지 않아요 |
+
+출력 순서도 규칙대로예요. 동기(1-a, 1-b, 1-c, 2)가 먼저 다 나오고, 그다음 마이크로태스크(1-d, 3), 50ms 타이머가 끝난 뒤 4가 나와요.
+
+### Node에만 있는 것 (선택 실습 `src/07-node-order.ts`)
+```ts
+// ── 5. Node 전용 순서: process.nextTick > Promise > setTimeout / setImmediate ──
+setTimeout(() => console.log('5-d. setTimeout 0'), 0);
+setImmediate(() => console.log('5-e. setImmediate'));
+Promise.resolve().then(() => console.log('5-c. Promise.then'));
+process.nextTick(() => console.log('5-b. process.nextTick'));
+console.log('5-a. 동기');
+```
+```
+5-a. 동기
+5-b. process.nextTick
+5-c. Promise.then
+5-d. setTimeout 0
+5-e. setImmediate
+```
+- `process.nextTick`: Node 전용. Promise 마이크로태스크보다도 **먼저** 실행되는 큐예요. 라이브러리 내부에서 주로 쓰고 직접 쓸 일은 드물어요.
+- `setImmediate`: Node 전용. 이벤트 루프의 "check" 단계에서 실행돼요.
+- **5-d와 5-e의 순서는 보장되지 않아요.** 메인 파일에서 바로 걸면 그때그때 바뀔 수 있다고 Node 공식 문서에 적혀 있어요(작성 중에도 실제로 한 번 바뀌었어요). 순서가 중요하면 둘을 섞어 쓰지 말아요.
+- 브라우저와 React Native에서는 이 둘을 쓰지 않으니, **공통 규칙(동기 → 마이크로태스크 → 태스크)** 만 확실히 기억하면 돼요.
 
 ## 직접 해보기
 - 아래 코드의 출력 순서를 **먼저 예측**하고 실행해서 맞춰 보세요. 틀렸다면 그림의 1→2→3 규칙으로 설명해 봐요.
