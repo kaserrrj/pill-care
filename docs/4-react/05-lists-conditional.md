@@ -296,6 +296,7 @@ export function ListLab() {
 `TodayDoseList`를 두 번 썼는데(약 있는 날, 없는 날) 둘의 state는 따로예요(모듈 ③ 더 깊이 "자리마다 따로").
 
 ## 더 깊이 (선택 실습 `src/lab/05-deeper.tsx`)
+> 보는 법: 파일을 만든 뒤 `App.tsx`에서 지금 연습장 대신 `ListDeeperLab`을 import 해서 보여 주세요(끝나면 원래대로).
 ```tsx
 // 모듈 ⑤ 더 깊이: 조건부 렌더링 함정과 key 경고
 const missed: string[] = [];

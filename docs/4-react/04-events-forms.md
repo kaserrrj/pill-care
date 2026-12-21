@@ -287,6 +287,7 @@ sequenceDiagram
 폼은 "**무엇을** 입력받았는지"만 알리고, "**그걸로 뭘 할지**"(목록에 추가, 서버 저장)는 부모가 정해요. 모듈 ⑩에서 이 폼을 **한 글자도 안 고치고** 서버 저장 화면에 그대로 써요.
 
 ## 더 깊이 (선택 실습 `src/lab/04-deeper.tsx`): React 19 폼 액션
+> 보는 법: 파일을 만든 뒤 `App.tsx`에서 지금 연습장 대신 `FormActionLab`을 import 해서 보여 주세요(끝나면 원래대로).
 React 19부터 `<form action={함수}>`에 함수를 바로 넣을 수 있어요. state 없이 **비제어 입력 + FormData**로 같은 폼을 만들어 비교해 봐요.
 ```tsx
 // 모듈 ④ 더 깊이: React 19 폼 액션 (비제어 입력 + FormData + useActionState)

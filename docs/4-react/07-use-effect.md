@@ -374,6 +374,7 @@ export default function App() {
 > 오늘(실제 날짜)이 2027-01-01 이전이면 타이레놀·아목시실린은 시작 전이라 안 나와요. 예시 데이터의 `startDate`를 앞당기면 보여요.
 
 ## 더 깊이 (선택 실습 `src/lab/07-deeper.tsx`)
+> 보는 법: 파일을 만든 뒤 `App.tsx`에서 지금 연습장 대신 `EffectDeeperLab`을 import 해서 보여 주세요(끝나면 원래대로).
 경쟁 상태와 "effect가 필요 없는" 경우를 직접 재현해요.
 ```tsx
 // 모듈 ⑦ 더 깊이: 경쟁 상태(race condition)와 "effect가 필요 없는" 경우

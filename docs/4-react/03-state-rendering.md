@@ -239,6 +239,7 @@ warning react(immutability): Cannot reassign variable after render completes ...
 린터가 "state를 쓰라"고 이미 답을 알려 주고 있어요.
 
 ## 더 깊이 (선택 실습 `src/lab/03-deeper.tsx`)
+> 보는 법: 파일을 만든 뒤 `App.tsx`에서 지금 연습장 대신 `StateDeeperLab`을 import 해서 보여 주세요(끝나면 원래대로).
 ```tsx
 // 모듈 ③ 더 깊이: state가 붙는 자리, 같은 값으로 set, 초기값 함수
 import { useState } from 'react';

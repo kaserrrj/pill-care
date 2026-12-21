@@ -17,7 +17,7 @@ JSP에서 링크를 누르면 브라우저가 서버에 **새 HTML**을 요청�
 ```mermaid
 sequenceDiagram
   participant U as 사용자
-  participant L as <Link to="/medications">
+  participant L as Link 컴포넌트
   participant H as 브라우저 History API
   participant R as React Router
   participant P as 화면

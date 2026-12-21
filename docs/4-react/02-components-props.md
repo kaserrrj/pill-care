@@ -257,6 +257,7 @@ npx tsc -b && npm run lint
 ```
 
 ## 더 깊이 (선택 실습 `src/lab/02-deeper.tsx`)
+> 보는 법: 파일을 만든 뒤 `App.tsx`에서 지금 연습장 대신 `PropsDeeperLab`을 import 해서 보여 주세요(끝나면 원래대로).
 순수하지 않은 컴포넌트가 StrictMode에서 어떻게 드러나는지, props를 고치려 하면 어떻게 되는지 봐요.
 ```tsx
 // 모듈 ② 더 깊이: 순수하지 않은 컴포넌트와 StrictMode

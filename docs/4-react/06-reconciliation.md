@@ -185,6 +185,7 @@ export function ReconcileLab() {
 - 메모가 **사라져요**. DoseMemo 자체는 그대로인데, 감싸는 태그 type이 바뀌어서(규칙 ①) 그 아래 전체가 새로 만들어졌어요.
 
 ## 더 깊이 (선택 실습 `src/lab/06-deeper.tsx`)
+> 보는 법: 파일을 만든 뒤 `App.tsx`에서 지금 연습장 대신 `ReconcileDeeperLab`을 import 해서 보여 주세요(끝나면 원래대로).
 원리 2의 규칙에서 나오는 두 가지 실전 패턴이에요.
 ```tsx
 // 모듈 ⑥ 더 깊이: 컴포넌트 안에서 컴포넌트를 정의하면? / key로 일부러 초기화하기
