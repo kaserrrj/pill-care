@@ -35,3 +35,27 @@
 - 제네릭을 쓰는 이유 (내 말로): 한 함수로 여러개의 타입을 돌려쓰기위해
 - Java 제네릭과 같은 점 / 다른 점: 모르겠음
 - 막혔던 점과 해결: 같은 점은 <T> 문법과 실행 때 T가 사라지는 것. 다른 점은 TS는 T를 거의 다 추론해서 적을 일이 적고, keyof로 객체의 키 이름까지 타입으로 검사할 수 있다(Java는 필드명 문자열 오타를 못 잡음)
+
+### ⑥ 유틸리티 타입과 모듈, shared/
+
+- 타입을 파생시키는 이유 (내 말로): 원본을 고치면 파생타입한 타입도 자동으로 바뀌어서
+- import type을 쓰는 이유: 타입은 실행될 때 사라지므로, import type으로 표시해서 실행 코드에서 그 줄이 확실히 지워지게 한다.
+- 판별 유니온으로 "TAKEN이면 takenAt 필수"를 표현한 방법: status 값에 따라 모양을 둘로 나눠 |로 합쳤다
+  export type IntakeRecord =
+  | (IntakeBase & { status: 'TAKEN'; takenAt: string }) // 먹었으면 실제 시각 필수
+  | (IntakeBase & { status: 'SKIPPED' | 'MISSED' }); // 건너뜀·놓침은 takenAt 없음
+- 막혔던 점과 해결:유니온에 Omit을 쓰니 takenAt이 사라졌다. 유니온의 keyof는 공통 키만 남기기 때문이다.
+
+### ⑦ 이벤트 루프와 Promise
+
+- 이벤트 루프 그림 (직접 그린 것): 이건 빼자
+- 한 바퀴 규칙을 내 말로: 스레드는 하나라서 1 지금 돌고 있는 동기 코드를 끝까지 실행하고 → 2 마이크로태스크 큐(then, await)를 빌 때까지 전부 비우고 → 3 태스크 큐(setTimeout)에서 한 개만 꺼내 실행한다. 이걸 계속 반복한다
+- 퀴즈에서 틀린 것과 이유:
+  setTimeout(() => console.log('A'), 0);
+  Promise.resolve()
+  .then(() => console.log('B'))
+  .then(() => console.log('C'));
+  setTimeout(() => Promise.resolve().then(() => console.log('D')), 0);
+  console.log('E');
+  동기코드 돌고 then 돌고 settimeout도는 순서
+- 막혔던 점과 해결:
