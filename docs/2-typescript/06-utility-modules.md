@@ -12,13 +12,112 @@
 ## 원리: 타입 하나에서 여러 모양을 파생시킨다
 ```mermaid
 flowchart TD
-  M["Medication<br/>id, name, doseMg, memo?, createdAt"] -->|"Omit#lt;'id' #124; 'createdAt'#gt;"| C["CreateMedicationInput<br/>(등록 폼)"]
+  M["Medication<br/>id, userId, name, doseMg, memo?, createdAt"] -->|"Omit#lt;'id' #124; 'userId' #124; 'createdAt'#gt;"| C["CreateMedicationInput<br/>(등록 폼)"]
   C -->|"Partial"| U["UpdateMedicationInput<br/>(수정: 바꿀 것만)"]
   M -->|"Pick#lt;'id' #124; 'name'#gt;"| S["MedSummary<br/>(목록 한 줄)"]
   M -->|"Readonly"| R["FrozenMed"]
 ```
 - 원본(`Medication`)을 고치면 파생 타입이 **자동으로 따라 바뀌어요**. 복사해서 따로 만들면 한쪽만 고쳐서 어긋나는 일이 생겨요.
 - 유틸리티 타입은 TS가 기본으로 주는 "타입을 받아 타입을 돌려주는 제네릭"이에요(모듈 ⑤의 응용).
+
+### 원리 2: 유틸리티 타입은 어떻게 만들어져 있나 (매핑된 타입)
+`Partial`, `Pick` 같은 건 마법이 아니라 **모듈 ⑤의 `keyof`, `T[K]`를 조합한 평범한 제네릭 타입**이에요. TS 기본 라이브러리(`lib.es5.d.ts`)에 몇 줄로 정의돼 있어요. 핵심 문법은 **매핑된 타입(mapped type)** 하나예요.
+```ts
+type MyPartial<T> = { [K in keyof T]?: T[K] };
+//                    ───────────── ─  ────
+//                    T의 키를 하나씩 K로 돌며   ? 붙이고   값 타입은 원래 그대로
+```
+Java로 치면 "필드 목록을 for문으로 돌면서 새 클래스를 찍어 내는" 걸 **타입 수준에서** 하는 거예요. `Medication`에 적용하면 이렇게 계산돼요.
+```mermaid
+flowchart LR
+  A["keyof Medication<br/>'id' | 'userId' | 'name' | 'doseMg' | 'memo' | 'createdAt'"] --> B["K = 'id' → id?: number<br/>K = 'name' → name?: string<br/>... 키마다 반복"]
+  B --> C["MyPartial#lt;Medication#gt;<br/>{ id?: number; name?: string; ... }"]
+```
+| 유틸리티 | 정의(개념) | 읽는 법 |
+|---|---|---|
+| `Partial<T>` | `{ [K in keyof T]?: T[K] }` | 모든 키에 `?` |
+| `Readonly<T>` | `{ readonly [K in keyof T]: T[K] }` | 모든 키에 `readonly` |
+| `Pick<T, K>` | `{ [P in K]: T[P] }` | 고른 키만 돌기 |
+| `Record<K, V>` | `{ [P in K]: V }` | 키 목록을 돌며 값은 전부 V |
+| `Exclude<U, X>` | U에서 X에 해당하는 것 빼기 | 유니온 거르기 |
+| `Omit<T, K>` | `Pick<T, Exclude<keyof T, K>>` | **남길 키 = 전체 키 − 뺄 키**를 계산해서 Pick |
+
+`Omit`이 `keyof T`를 쓰기 때문에, 판별 유니온에 `Omit`을 쓰면 **모든 경우에 공통인 키만** 남아요(아래 "자주 막히는 곳"의 `takenAt` 사라짐). 정의를 알면 이유가 보여요.
+
+직접 만들어 확인해 보기 `src/06-how-utility.ts` (선택):
+```ts
+// 유틸리티 타입을 직접 만들어 보며 원리 이해하기
+import type { Medication } from '../../../shared/src/index.ts';
+
+// ── 1. 매핑된 타입: [K in keyof T] = "T의 키를 하나씩 돌며" ──
+type MyPartial<T> = { [K in keyof T]?: T[K] }; // 모든 키에 ? 붙이기
+type MyReadonly<T> = { readonly [K in keyof T]: T[K] }; // 모든 키에 readonly
+type MyPick<T, K extends keyof T> = { [P in K]: T[P] }; // 고른 키만 돌기
+type MyRecord<K extends string | number, V> = { [P in K]: V }; // 키 목록을 돌며 값은 V
+
+const p1: MyPartial<Medication> = { name: '타이레놀' }; // Partial<Medication>과 같음
+const p2: MyPick<Medication, 'id' | 'name'> = { id: 1, name: '오메가3' };
+const p3: MyRecord<'MON' | 'TUE', number> = { MON: 1, TUE: 2 };
+const p4: MyReadonly<{ a: number }> = { a: 1 };
+// p4.a = 2; // ❌ readonly
+console.log('1.', p1, p2, p3, p4);
+
+// ── 2. 유니온을 거르는 타입: Exclude / Extract / NonNullable ──
+type Status = 'TAKEN' | 'SKIPPED' | 'MISSED';
+type NotTaken = Exclude<Status, 'TAKEN'>; // 'SKIPPED' | 'MISSED'
+type OnlyTaken = Extract<Status, 'TAKEN' | 'LATE'>; // 'TAKEN' (양쪽에 다 있는 것)
+type Memo = NonNullable<string | null | undefined>; // string
+const s1: NotTaken = 'MISSED';
+const s2: OnlyTaken = 'TAKEN';
+const s3: Memo = '식후';
+console.log('2.', s1, s2, s3);
+
+// ── 3. Omit = Pick + Exclude ──
+type MyOmit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>; // 남길 키 = 전체 키 - 뺄 키
+const o: MyOmit<Medication, 'id' | 'userId' | 'createdAt'> = { name: '비타민D', doseMg: 1000 };
+console.log('3.', o);
+
+// ── 4. Partial은 한 겹만 ──
+interface Settings {
+  alarm: { enabled: boolean; minutesBefore: number };
+}
+const patch: Partial<Settings> = { alarm: { enabled: false, minutesBefore: 10 } }; // alarm 안은 여전히 필수
+// const bad: Partial<Settings> = { alarm: { enabled: false } }; // ❌ minutesBefore 없음
+console.log('4.', patch);
+
+// ── 5. Readonly는 컴파일 때만: 실행 중에도 막으려면 Object.freeze ──
+const frozen = Object.freeze({ name: '타이레놀' }); // 타입도 Readonly로 추론
+console.log('5.', Object.isFrozen(frozen));
+```
+```
+1. { name: '타이레놀' } { id: 1, name: '오메가3' } { MON: 1, TUE: 2 } { a: 1 }
+2. MISSED TAKEN 식후
+3. { name: '비타민D', doseMg: 1000 }
+4. { alarm: { enabled: false, minutesBefore: 10 } }
+5. true
+```
+기억할 함정 두 가지:
+- **`Partial`은 한 겹만**이에요. 안쪽 객체(`alarm`)의 속성은 여전히 필수예요(4번).
+- **`Readonly`는 컴파일 때만** 막아요. 타입은 실행 때 지워지니까(모듈 ①) 실제로 값이 안 바뀌게 하려면 `Object.freeze`를 써요(5번). 이것도 한 겹만 얼려요.
+
+### 원리 3: 값 공간과 타입 공간
+TS 코드에는 **두 세계**가 섞여 있어요. 이걸 구분하면 `typeof`, `import type`이 이해돼요.
+| | 값 공간 (실행 때 남음) | 타입 공간 (컴파일 후 지워짐) |
+|---|---|---|
+| 만드는 문법 | `const`, `let`, `function`, `class` | `type`, `interface` |
+| 쓰는 자리 | `=` 오른쪽, 함수 인자, `console.log(...)` | `:` 뒤, `<...>` 안, `type X =` 오른쪽 |
+| 예 | `MAX_DOSE_MG`, `makeMed` | `Medication`, `MealTiming` |
+
+- 타입을 값 자리에 쓰면 에러예요: `console.log(Medication)` → `only refers to a type`(모듈 ①).
+- 반대로 **값에서 타입을 뽑을 때**는 타입 자리에서 `typeof 값`을 써요.
+  ```ts
+  const MEAL_TIMINGS = ['BEFORE_MEAL', 'AFTER_MEAL'] as const; // 값
+  type MealTimings = typeof MEAL_TIMINGS;                      // 값 → 타입 (readonly ['BEFORE_MEAL', 'AFTER_MEAL'])
+  type Created = ReturnType<typeof create>;                    // 함수(값)의 타입을 뽑아서 → 반환 타입
+  ```
+  `ReturnType<create>`가 안 되고 `ReturnType<typeof create>`인 이유예요. `create`는 값이라 타입 자리에 바로 못 넣어요.
+- 타입 자리의 `typeof`(컴파일 때, TS 타입)와 실행 코드의 `typeof x === 'string'`(실행 때, JS 분류 문자열)은 **이름만 같은 다른 기능**이에요.
+- `import type`은 "타입 공간의 것만 가져온다"는 표시라서, 컴파일 후 그 줄이 통째로 지워져요(아래 원리 4).
 
 ### 모듈과 shared/ 구조
 ```mermaid
@@ -41,6 +140,70 @@ flowchart LR
 - **named export**(`export interface X`, `import { X } from ...`)만 써요. `export default`도 있지만 이름을 가져오는 쪽에서 마음대로 바꿀 수 있어 검색·자동완성이 불편해요. React 컴포넌트에서 default를 보게 되면 그때 다시 다뤄요.
 - Node에는 옛 모듈 방식(CommonJS, `require`/`module.exports`)도 있어요. 이 프로젝트는 표준인 **ES 모듈(`import`/`export`)** 만 쓰고, 그래서 package.json에 `"type": "module"`을 둬요.
 - `import type { X }`: 타입만 가져온다는 표시. 실행 코드에서 **완전히 지워져요**. tsconfig의 `verbatimModuleSyntax`가 이걸 강제해서, 지워질 import와 남을 import가 코드에 그대로 보여요.
+
+### 원리 4: import 하면 실제로 무슨 일이 일어나나
+```mermaid
+flowchart TD
+  A["import { MAX_DOSE_MG } from '../../../shared/src/index.ts'"] --> B["① 경로 계산<br/>지금 파일 기준 상대 경로 → 실제 파일"]
+  B --> C["② 형식 결정<br/>가장 가까운 package.json의 type: module → ES 모듈"]
+  C --> D{"③ 이미 불러온 적 있나?<br/>(모듈 캐시)"}
+  D -->|"처음"| E["④ 파일 최상위 코드를 한 번 실행<br/>export 목록을 만들어 캐시에 저장"]
+  D -->|"있음"| F["캐시에 있는 같은 모듈을 재사용<br/>(다시 실행 안 함)"]
+  E --> G["⑤ 가져온 이름을 연결<br/>(읽기 전용 바인딩)"]
+  F --> G
+```
+여기서 나오는 성질 세 가지예요.
+1. **모듈은 한 번만 실행되고 상태가 공유돼요.** 여러 파일에서 import 해도 같은 객체를 봐요. Java의 static 필드나 싱글톤과 비슷해요. 3단계 이후 "API 주소 설정", "로그인 토큰 보관" 같은 걸 모듈에 두면 앱 전체가 같은 값을 봐요.
+2. **import 한 이름은 읽기 전용이에요.** `count = 10`은 `Cannot assign to 'count' because it is an import` 에러예요. 바꾸려면 그 모듈이 내보낸 함수(`increase()`)를 불러요.
+3. **`import type`과 타입만 있는 export는 실행 전에 지워져요.** 그래서 `shared/`의 interface들은 웹·앱 번들 크기를 늘리지 않아요.
+
+확인해 보기 (선택): `src/mod/counter.ts`, `src/mod/a.ts`, `src/06-module-once.ts`
+```ts
+// src/mod/counter.ts
+// 모듈 최상위 코드는 처음 import 될 때 딱 한 번 실행돼요
+console.log('  [counter.ts 실행됨]');
+export let count = 0;
+export function increase() {
+  count += 1;
+}
+```
+```ts
+// src/mod/a.ts
+import { increase } from './counter.ts';
+increase();
+```
+```ts
+// src/06-module-once.ts
+// 같은 모듈을 여러 곳에서 import 해도 실행은 한 번, 상태는 공유돼요
+import './mod/a.ts'; // a.ts 안에서 counter를 import → increase() 1번
+import { count, increase } from './mod/counter.ts'; // 이미 실행된 counter를 재사용
+
+increase(); // 2번째
+console.log('count =', count); // 2 (a.ts와 같은 counter 모듈을 보고 있음)
+// count = 10; // ❌ import 한 변수는 읽기 전용 (바꾸려면 모듈이 준 함수로)
+```
+```bash
+node src/06-module-once.ts
+```
+```
+  [counter.ts 실행됨]
+count = 2
+```
+`[counter.ts 실행됨]`이 **한 번만** 찍히고 count가 2인 게 핵심이에요. a.ts와 06-module-once.ts가 같은 counter 모듈을 공유해요.
+
+컴파일하면 import 줄이 어떻게 되는지(실제로 `tsc`로 변환해 본 결과):
+```ts
+// TS (06-utility-modules.ts)
+import type { CreateMedicationInput, Medication, UpdateMedicationInput } from '../../../shared/src/index.ts';
+import { MAX_DOSE_MG } from '../../../shared/src/index.ts';
+```
+```js
+// JS 결과: import type 줄은 사라지고, 값 import만 남음 (.ts → .js 로 바뀜)
+import { MAX_DOSE_MG } from '../../../shared/src/index.js';
+```
+`verbatimModuleSyntax`를 켠 이유가 이거예요. **어떤 import가 지워지고 어떤 게 남는지 코드만 봐도 알 수 있게** 해요. 한 줄에 섞어 쓸 수도 있어요: `import { type Medication, MAX_DOSE_MG } from '...'`.
+
+> 순환 import 주의: a가 b를, b가 다시 a를 import 하면 한쪽이 아직 실행이 덜 된 상태로 값을 받아 `undefined`가 될 수 있어요. `shared/`는 타입과 상수만 두고 다른 폴더를 import 하지 않게 해서 이런 꼬임을 피해요.
 
 ## 해설: 자주 쓰는 유틸리티 타입
 | 타입 | 결과 | 쓰는 곳 |
