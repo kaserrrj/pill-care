@@ -335,7 +335,7 @@ export function DayDetailPage() {
       <ul className="dose-list">
         {doses.map((d) => (
           <li key={d.key}>
-            <span className="time">{d.time}</span> {meds.data.find((m) => m.id === d.medicationId)?.name}{' '}
+            <span className="time">{d.time}</span> {meds.data.find((m) => m.id === d.medicationId)?.name} {d.doseQty}정{' '}
             <MealBadge timing={d.mealTiming} />
             <span className="status">{statusText(statusByKey[d.key], date)}</span>
           </li>

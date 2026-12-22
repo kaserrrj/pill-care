@@ -60,7 +60,7 @@ flowchart LR
 폼에서 가장 흔한 실수는 **state를 너무 많이 두는 것**이에요.
 | 이 값 | state로? | 이유 |
 |---|---|---|
-| 입력값 `name`, `doseMg`, `memo` | ✅ | 사용자가 바꾸는 원본 |
+| 입력값 `name`, `strength`, `memo` | ✅ | 사용자가 바꾸는 원본 |
 | 제출 시도 여부 `submitted` | ✅ | 사용자의 행동 기록, 다른 데서 계산 불가 |
 | 에러 메시지 `errors` | ❌ **계산** | 입력값만 있으면 `validate(values)`로 언제든 나옴 |
 | 제출 가능 여부 `hasError` | ❌ **계산** | `errors`에서 나옴 |
@@ -86,7 +86,7 @@ flowchart LR
 | `<input type="checkbox">` | `e.target.checked` | `value`가 아니라 `checked={...}`로 제어 |
 | `<select>` | `e.target.value` | `<select value={...}>`로 제어 |
 
-숫자 입력도 문자열이라 폼 전용 타입 `FormValues`(전부 string)를 두고, **제출할 때** `Number()`로 바꿔 `CreateMedicationInput`(2단계 ⑥에서 만든 타입)을 만들어요. 화면용 모양과 API용 모양을 나누는 거예요(3단계 "화면 데이터와 테이블 모양이 다른 이유"와 같은 생각).
+입력값은 항상 문자열이고 빈칸은 `''`예요. 그래서 폼 전용 타입 `FormValues`(전부 string)를 두고, **제출할 때** 공백을 정리하고 빈칸은 필드째 빼서 `CreateMedicationInput`(2단계 ⑥에서 만든 타입, 필수는 `name` 하나)을 만들어요. 화면용 모양과 API용 모양을 나누는 거예요(3단계 "화면 데이터와 테이블 모양이 다른 이유"와 같은 생각).
 
 ## 따라치기
 
@@ -94,29 +94,34 @@ flowchart LR
 ```tsx
 // 모듈 ④ 약 등록 폼 (제어 컴포넌트 방식)
 import { useState, type FormEvent } from 'react';
-import { MAX_DOSE_MG, type CreateMedicationInput } from '@shared';
+import { MAX_NAME_LENGTH, type CreateMedicationInput } from '@shared';
 
 interface MedicationFormProps {
   // 부모에게 "등록 버튼 눌렸어요 + 입력값"을 알리는 콜백 props
   onSubmit: (input: CreateMedicationInput) => void;
 }
 
-// 입력창 값은 항상 문자열이라 폼 전용 타입을 따로 둬요 (doseMg도 '' 가능)
+// 입력창 값은 항상 문자열. 비어 있으면 ''로 들고 있다가 제출할 때 정리해요
 interface FormValues {
   name: string;
-  doseMg: string;
+  strength: string; // 함량 '500mg' (선택)
   memo: string;
 }
 
-const EMPTY: FormValues = { name: '', doseMg: '', memo: '' };
+const EMPTY: FormValues = { name: '', strength: '', memo: '' };
+
+// 함량 = 숫자 + 단위. 예) 500mg, 0.5mg, 25mcg, 5mL, 1000IU
+const STRENGTH_PATTERN = /^\d+(\.\d+)?\s?(mg|mcg|g|mL|IU)$/;
 
 // 검사 함수는 컴포넌트 바깥의 순수 함수로: 값 → 에러 메시지 목록
 function validate(v: FormValues): Partial<Record<keyof FormValues, string>> {
   const errors: Partial<Record<keyof FormValues, string>> = {};
-  if (v.name.trim() === '') errors.name = '약 이름을 입력하세요';
-  const dose = Number(v.doseMg);
-  if (v.doseMg === '' || Number.isNaN(dose) || dose <= 0) errors.doseMg = '용량은 0보다 큰 숫자';
-  else if (dose > MAX_DOSE_MG) errors.doseMg = `용량은 ${MAX_DOSE_MG}mg 이하`;
+  const name = v.name.trim();
+  if (name === '') errors.name = '약 이름을 입력하세요';
+  else if (name.length > MAX_NAME_LENGTH) errors.name = `약 이름은 ${MAX_NAME_LENGTH}자 이하`;
+  const strength = v.strength.trim();
+  // 함량은 선택: 비어 있으면 통과, 적었으면 모양 검사
+  if (strength !== '' && !STRENGTH_PATTERN.test(strength)) errors.strength = '함량은 500mg처럼 숫자+단위 (mg, mcg, g, mL, IU)';
   return errors;
 }
 
@@ -140,8 +145,8 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
     if (hasError) return;
     onSubmit({
       name: values.name.trim(),
-      doseMg: Number(values.doseMg),
-      ...(values.memo.trim() && { memo: values.memo.trim() }), // 빈 메모는 아예 안 보냄
+      ...(values.strength.trim() && { strength: values.strength.trim() }), // 빈 칸은 아예 안 보냄
+      ...(values.memo.trim() && { memo: values.memo.trim() }),
     });
     setValues(EMPTY); // 등록 후 비우기
     setSubmitted(false);
@@ -156,9 +161,9 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
         {submitted && errors.name && <p className="error">{errors.name}</p>}
       </div>
       <div>
-        <label htmlFor="doseMg">용량(mg)</label>
-        <input id="doseMg" name="doseMg" type="number" value={values.doseMg} onChange={handleChange} />
-        {submitted && errors.doseMg && <p className="error">{errors.doseMg}</p>}
+        <label htmlFor="strength">함량 (선택)</label>
+        <input id="strength" name="strength" placeholder="예: 500mg" value={values.strength} onChange={handleChange} />
+        {submitted && errors.strength && <p className="error">{errors.strength}</p>}
       </div>
       <div>
         <label htmlFor="memo">메모</label>
@@ -170,9 +175,11 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
 }
 ```
 읽는 포인트:
-- `[name]: value`: **계산된 속성 이름**(JS). `name`이 `'doseMg'`면 `{ ...prev, doseMg: value }`가 돼요. 입력칸의 `name` 속성과 `FormValues`의 키 이름을 맞춰 둔 덕분이에요.
+- `[name]: value`: **계산된 속성 이름**(JS). `name`이 `'strength'`면 `{ ...prev, strength: value }`가 돼요. 입력칸의 `name` 속성과 `FormValues`의 키 이름을 맞춰 둔 덕분이에요.
 - `Partial<Record<keyof FormValues, string>>`: "FormValues의 키마다 에러 문자열이 **있을 수도**" (2단계 ⑥ 유틸리티 타입).
 - `...(조건 && { memo })`: 조건이 거짓이면 `...''`(아무것도 안 펼침), 참이면 memo 필드를 추가해요. `memo?: string`이라 빈 문자열 대신 **필드 자체를 빼는** 게 타입 의도에 맞아요.
+- `STRENGTH_PATTERN`: 정규식으로 "숫자(소수 가능) + 단위" 모양만 통과시켜요. `500mg`, `0.5mg`, `25 mcg`는 통과, `1000`, `오백`은 에러. 함량은 선택이라 **비어 있으면 검사하지 않아요.**
+- 이름 길이는 `MAX_NAME_LENGTH`(200, DB 컬럼 `varchar(200)`과 같은 값)로 검사해요. 상수를 `shared`에 두어 화면과 백엔드가 같은 숫자를 써요.
 - `noValidate`: 브라우저 기본 검사 말풍선을 끄고 우리 검사만 써요.
 - `<button type="submit">`: 폼 안의 버튼은 기본이 submit이지만 명시해 두면 읽기 쉬워요. 폼 안에 **제출이 아닌** 버튼을 두려면 `type="button"`을 꼭 적어요.
 
@@ -257,19 +264,20 @@ label {
 | 한 것 | 결과 |
 |---|---|
 | `삭제` 클릭 | 콘솔 `1. 삭제 버튼 클릭`, `2. 전파 멈춤` (3번은 안 찍힘) |
-| 아무것도 안 쓰고 `등록` | 두 칸 밑에 `약 이름을 입력하세요`, `용량은 0보다 큰 숫자` |
-| 이름 `오메가3`, 용량 `5000` | 용량 밑에 `용량은 4000mg 이하` (입력하는 즉시 바뀜) |
-| 용량 `1000`, 메모 `아침` → `등록` | 폼이 비워지고 아래에 JSON 표시 |
+| 아무것도 안 쓰고 `등록` | 이름 밑에 `약 이름을 입력하세요` (함량은 선택이라 에러 없음) |
+| 이름 `오메가3`, 함량 `1000` | 함량 밑에 `함량은 500mg처럼 숫자+단위 (mg, mcg, g, mL, IU)` (입력하는 즉시 바뀜) |
+| 함량 `1000mg`, 메모 `아침` → `등록` | 폼이 비워지고 아래에 JSON 표시 |
+| 이름 `비타민C`만 → `등록` | JSON에 `{ "name": "비타민C" }` (빈 함량·메모는 필드가 없음) |
 ```json
 [
   {
     "name": "오메가3",
-    "doseMg": 1000,
+    "strength": "1000mg",
     "memo": "아침"
   }
 ]
 ```
-`doseMg`가 `"1000"`(문자열)이 아니라 `1000`(숫자)인 걸 확인해요.
+빈칸으로 둔 필드는 `""`가 아니라 **아예 없는** 걸 확인해요. `strength?: string`이라 "모름"은 빈 문자열 대신 필드를 빼는 게 타입 의도에 맞아요.
 
 ```mermaid
 sequenceDiagram
@@ -279,7 +287,7 @@ sequenceDiagram
   U->>F: 입력 (onChange마다 setValues)
   U->>F: 등록 클릭 → onSubmit 이벤트
   F->>F: preventDefault, validate
-  F->>L: props.onSubmit({ name, doseMg, memo })
+  F->>L: props.onSubmit({ name, strength, memo })
   L->>L: setRegistered([...prev, input])
   Note over L: 부모 다시 렌더링 → JSON 갱신
   F->>F: setValues(EMPTY) → 폼 비움
@@ -292,7 +300,6 @@ React 19부터 `<form action={함수}>`에 함수를 바로 넣을 수 있어요
 ```tsx
 // 모듈 ④ 더 깊이: React 19 폼 액션 (비제어 입력 + FormData + useActionState)
 import { useActionState } from 'react';
-import { MAX_DOSE_MG } from '@shared';
 
 interface FormState {
   message: string;
@@ -304,11 +311,10 @@ const sleep = (ms: number) => new Promise((r) => setTimeout(r, ms));
 // 액션: (이전 상태, 폼 데이터) → 다음 상태. async여도 돼요
 async function registerAction(_prev: FormState, formData: FormData): Promise<FormState> {
   const name = String(formData.get('name') ?? '').trim(); // input의 name 속성으로 꺼냄
-  const doseMg = Number(formData.get('doseMg'));
+  const strength = String(formData.get('strength') ?? '').trim();
   if (!name) return { ok: false, message: '약 이름을 입력하세요' };
-  if (!(doseMg > 0 && doseMg <= MAX_DOSE_MG)) return { ok: false, message: `용량은 1~${MAX_DOSE_MG}mg` };
   await sleep(500); // 서버 저장 흉내
-  return { ok: true, message: `${name} ${doseMg}mg 등록 완료` };
+  return { ok: true, message: `${name} ${strength} 등록 완료`.replace('  ', ' ') };
 }
 
 export function FormActionLab() {
@@ -320,7 +326,7 @@ export function FormActionLab() {
       <h2>폼 액션 버전 (state 없이)</h2>
       {/* value/onChange 없음 = 비제어 입력. 값은 브라우저(DOM)가 들고 있음 */}
       <input name="name" placeholder="약 이름" />
-      <input name="doseMg" type="number" placeholder="용량" />
+      <input name="strength" placeholder="함량 (예: 500mg)" />
       <button disabled={isPending}>{isPending ? '저장 중…' : '등록'}</button>
       {state.message && <p className={state.ok ? 'notice' : 'error'}>{state.message}</p>}
     </form>
@@ -330,8 +336,8 @@ export function FormActionLab() {
 실제로 해 본 결과:
 | 한 것 | 결과 |
 |---|---|
-| 용량만 `500` 넣고 등록 | `약 이름을 입력하세요` 표시, **그리고 용량 칸이 비워짐** |
-| 이름·용량 넣고 등록 | 버튼이 `저장 중…`(비활성) → 0.5초 뒤 `타이레놀 500mg 등록 완료`, 입력칸 비워짐 |
+| 함량만 `500mg` 넣고 등록 | `약 이름을 입력하세요` 표시, **그리고 함량 칸이 비워짐** |
+| 이름·함량 넣고 등록 | 버튼이 `저장 중…`(비활성) → 0.5초 뒤 `타이레놀 500mg 등록 완료`, 입력칸 비워짐 |
 
 | 비교 | 제어 폼 (따라치기) | 폼 액션 (더 깊이) |
 |---|---|---|
@@ -485,7 +491,7 @@ function NameInput() {
 - **폼 안의 "취소" 버튼을 눌렀는데 제출됨** → `type="button"`을 안 적어서 기본값 submit.
 
 ## 체크포인트
-- [ ] 약 등록 폼이 검사 메시지를 보여 주고, 통과하면 부모 목록에 **숫자 doseMg**로 추가된다
+- [ ] 약 등록 폼이 검사 메시지를 보여 주고, 통과하면 부모 목록에 추가된다 (빈 함량·메모는 필드 없이)
 - [ ] 핸들러 넘기기 vs 호출하기 차이를 설명할 수 있다
 - [ ] 제어 컴포넌트 흐름(입력 → onChange → state → 렌더링 → value)을 그릴 수 있다
 - [ ] 에러를 state로 두지 않은 이유를 말할 수 있다

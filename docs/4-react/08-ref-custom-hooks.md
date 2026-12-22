@@ -313,7 +313,7 @@ export function TodayDoseList({ doses, medications, nowHHmm }: TodayDoseListProp
           return (
             // key: 형제 사이에서 이 항목을 구별하는 이름표. 배열 index가 아니라 데이터의 고유값으로
             <li key={d.key} className={status ? `done ${status.toLowerCase()}` : undefined}>
-              <span className="time">{d.time}</span> {med?.name ?? '(삭제된 약)'} <MealBadge timing={d.mealTiming} />
+              <span className="time">{d.time}</span> {med?.name ?? '(삭제된 약)'} {d.doseQty}정 <MealBadge timing={d.mealTiming} />
               {isDue && <strong className="due">지금 드세요</strong>}
               {/* ── 조건부 렌더링 ③: 삼항 연산자 (둘 중 하나) ── */}
               {status ? (
@@ -493,19 +493,19 @@ export function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T)
 
 | 입력 | 제출하면 커서 |
 |---|---|
-| 이름 비어 있음, 용량 500 | 이름 칸 |
-| 이름 `타이레놀`, 용량 `0` | 용량 칸 |
+| 이름 비어 있음, 함량 `500mg` | 이름 칸 |
+| 이름 `타이레놀`, 함량 `오백` | 함량 칸 |
 | 둘 다 틀림 | 이름 칸 (위 칸 먼저) |
 | 둘 다 맞음 | (등록됨) |
 
 **순서**
-1. `useRef<HTMLInputElement>(null)` 두 개 (`nameRef`, `doseRef`)
+1. `useRef<HTMLInputElement>(null)` 두 개 (`nameRef`, `strengthRef`)
 2. 각 `<input>`에 `ref={…}`
 3. `handleSubmit`의 `if (hasError) return;` **앞**에서 틀린 칸에 `focus()`
 
 **힌트**
 - 따라치기 `입력칸으로` 버튼: `inputRef.current?.focus()`.
-- `errors`는 이미 렌더링 중에 계산돼 있어요: `if (errors.name) … else if (errors.doseMg) …`.
+- `errors`는 이미 렌더링 중에 계산돼 있어요: `if (errors.name) … else if (errors.strength) …`.
 
 <details><summary>정답 보기</summary>
 
@@ -514,14 +514,14 @@ import { useRef, useState, type FormEvent } from 'react';
 
 // MedicationForm 안
 const nameRef = useRef<HTMLInputElement>(null);
-const doseRef = useRef<HTMLInputElement>(null);
+const strengthRef = useRef<HTMLInputElement>(null);
 
 function handleSubmit(e: FormEvent<HTMLFormElement>) {
   e.preventDefault();
   setSubmitted(true);
   if (hasError) {
     if (errors.name) nameRef.current?.focus();
-    else if (errors.doseMg) doseRef.current?.focus();
+    else if (errors.strength) strengthRef.current?.focus();
     return;
   }
   // …아래는 그대로…
@@ -529,7 +529,7 @@ function handleSubmit(e: FormEvent<HTMLFormElement>) {
 
 // JSX
 <input ref={nameRef} id="name" name="name" value={values.name} onChange={handleChange} />
-<input ref={doseRef} id="doseMg" name="doseMg" type="number" value={values.doseMg} onChange={handleChange} />
+<input ref={strengthRef} id="strength" name="strength" placeholder="예: 500mg" value={values.strength} onChange={handleChange} />
 ```
 </details>
 

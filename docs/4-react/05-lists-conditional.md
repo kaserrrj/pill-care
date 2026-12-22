@@ -96,6 +96,7 @@ export interface PlannedDose {
   medicationId: number;
   time: string; // 'HH:mm'
   mealTiming: MealTiming;
+  doseQty: number; // 한 번에 몇 정
 }
 
 // 'YYYY-MM-DD' → 요일(0=일 ~ 6=토). 'T00:00:00'을 붙여야 로컬 자정으로 읽어요(모듈 ⑪)
@@ -133,6 +134,7 @@ export function dosesOn(schedules: MedicationSchedule[], date: string): PlannedD
         medicationId: s.medicationId,
         time,
         mealTiming: s.mealTiming,
+        doseQty: s.doseQty,
       })),
     )
     .sort((a, b) => a.time.localeCompare(b.time)); // 시각 순
@@ -191,7 +193,7 @@ export function TodayDoseList({ doses, medications }: TodayDoseListProps) {
           return (
             // key: 형제 사이에서 이 항목을 구별하는 이름표. 배열 index가 아니라 데이터의 고유값으로
             <li key={d.key} className={status ? `done ${status.toLowerCase()}` : undefined}>
-              <span className="time">{d.time}</span> {med?.name ?? '(삭제된 약)'} <MealBadge timing={d.mealTiming} />
+              <span className="time">{d.time}</span> {med?.name ?? '(삭제된 약)'} {d.doseQty}정 <MealBadge timing={d.mealTiming} />
               {/* ── 조건부 렌더링 ③: 삼항 연산자 (둘 중 하나) ── */}
               {status ? (
                 <span className="status">
@@ -275,12 +277,12 @@ export function ListLab() {
 2027-01-06 복용 체크
 0 / 6 복용
 ☐ 처리한 항목 숨기기
-08:00 타이레놀   [식후]      먹었어요 건너뛰기
-08:00 오메가3    [식후]      먹었어요 건너뛰기
-08:00 아목시실린 [식전]      먹었어요 건너뛰기
-09:00 비타민D    [아무때나]  먹었어요 건너뛰기
-16:00 아목시실린 [식전]      먹었어요 건너뛰기
-20:00 타이레놀   [식후]      먹었어요 건너뛰기
+08:00 타이레놀 1정   [식후]      먹었어요 건너뛰기
+08:00 오메가3 2정    [식후]      먹었어요 건너뛰기
+08:00 아목시실린 1정 [식전]      먹었어요 건너뛰기
+09:00 비타민D 1정    [아무때나]  먹었어요 건너뛰기
+16:00 아목시실린 1정 [식전]      먹었어요 건너뛰기
+20:00 타이레놀 1정   [식후]      먹었어요 건너뛰기
 
 약이 없는 날
 오늘은 먹을 약이 없어요 🎉

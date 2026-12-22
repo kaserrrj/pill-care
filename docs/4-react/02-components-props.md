@@ -100,17 +100,17 @@ flowchart TB
 import type { Medication, MedicationSchedule } from '@shared';
 
 export const sampleMedications: Medication[] = [
-  { id: 1, userId: 1, name: '타이레놀', doseMg: 500, memo: '두통 있을 때', createdAt: '2027-01-02T09:00:00+09:00' },
-  { id: 2, userId: 1, name: '오메가3', doseMg: 1000, createdAt: '2027-01-02T09:05:00+09:00' },
-  { id: 3, userId: 1, name: '비타민D', doseMg: 25, createdAt: '2027-01-03T10:00:00+09:00' },
-  { id: 4, userId: 1, name: '아목시실린', doseMg: 250, memo: '항생제, 끝까지 먹기', createdAt: '2027-01-04T08:00:00+09:00' },
+  { id: 1, userId: 1, name: '타이레놀', strength: '500mg', memo: '두통 있을 때', createdAt: '2027-01-02T09:00:00+09:00' },
+  { id: 2, userId: 1, name: '오메가3', strength: '1000mg', createdAt: '2027-01-02T09:05:00+09:00' },
+  { id: 3, userId: 1, name: '비타민D', strength: '25mcg', createdAt: '2027-01-03T10:00:00+09:00' },
+  { id: 4, userId: 1, name: '아목시실린', strength: '250mg', memo: '항생제, 끝까지 먹기', createdAt: '2027-01-04T08:00:00+09:00' },
 ];
 
 export const sampleSchedules: MedicationSchedule[] = [
-  { id: 11, medicationId: 1, schedule: { kind: 'DAILY', times: ['08:00', '20:00'] }, mealTiming: 'AFTER_MEAL', startDate: '2027-01-01' },
-  { id: 12, medicationId: 2, schedule: { kind: 'DAILY', times: ['08:00'] }, mealTiming: 'AFTER_MEAL', startDate: '2026-12-01' },
-  { id: 13, medicationId: 3, schedule: { kind: 'WEEKLY', days: [1, 3, 5], time: '09:00' }, mealTiming: 'ANYTIME', startDate: '2026-12-01' },
-  { id: 14, medicationId: 4, schedule: { kind: 'INTERVAL', everyHours: 8 }, mealTiming: 'BEFORE_MEAL', startDate: '2027-01-04', endDate: '2027-01-10' },
+  { id: 11, medicationId: 1, schedule: { kind: 'DAILY', times: ['08:00', '20:00'] }, mealTiming: 'AFTER_MEAL', doseQty: 1, startDate: '2027-01-01' },
+  { id: 12, medicationId: 2, schedule: { kind: 'DAILY', times: ['08:00'] }, mealTiming: 'AFTER_MEAL', doseQty: 2, startDate: '2026-12-01' },
+  { id: 13, medicationId: 3, schedule: { kind: 'WEEKLY', days: [1, 3, 5], time: '09:00' }, mealTiming: 'ANYTIME', doseQty: 1, startDate: '2026-12-01' },
+  { id: 14, medicationId: 4, schedule: { kind: 'INTERVAL', everyHours: 8 }, mealTiming: 'BEFORE_MEAL', doseQty: 1, startDate: '2027-01-04', endDate: '2027-01-10' },
 ];
 ```
 
@@ -164,11 +164,12 @@ import { MealBadge } from './MealBadge.tsx';
 interface MedicationCardProps {
   medication: Medication;
   mealTiming: MealTiming;
+  doseQty: number; // 한 번에 몇 정 (스케줄 정보)
   times: string[];
   highlight?: boolean; // 선택 props
 }
 
-export function MedicationCard({ medication, mealTiming, times, highlight = false }: MedicationCardProps) {
+export function MedicationCard({ medication, mealTiming, doseQty, times, highlight = false }: MedicationCardProps) {
   // props는 읽기 전용. medication.name = '...' 처럼 바꾸면 안 돼요(아래 '순수 함수' 참고)
   return (
     <Card
@@ -176,13 +177,15 @@ export function MedicationCard({ medication, mealTiming, times, highlight = fals
       footer={medication.memo && <small>메모: {medication.memo}</small>}
     >
       <p className={highlight ? 'highlight' : undefined}>
-        {medication.doseMg}mg · <MealBadge timing={mealTiming} /> · {times.join(', ')}
+        {medication.strength ?? '함량 모름'} · {doseQty}정 · <MealBadge timing={mealTiming} /> · {times.join(', ')}
       </p>
     </Card>
   );
 }
 ```
 - `<Card ...> ... </Card>` 사이의 `<p>...</p>`가 `Card`의 `children`으로 들어가요.
+- `doseQty`(한 번에 몇 정)는 약(`Medication`)이 아니라 복용 일정(`MedicationSchedule`)의 정보라 props로 따로 받아요. 같은 약도 일정마다 개수가 다를 수 있어서예요(3단계 설계).
+- `medication.strength ?? '함량 모름'`: 함량은 모를 수도 있는 선택 필드라, 없을 때 보여 줄 글자를 정해 둬요.
 - `className={highlight ? 'highlight' : undefined}`: `undefined`면 class 속성 자체가 안 붙어요.
 
 ### 5. 연습장 `src/lab/02-props.tsx`
@@ -197,8 +200,8 @@ export function PropsLab() {
     <section>
       <h1>오늘 먹을 약</h1>
       {/* 같은 함수(컴포넌트)를 다른 인자(props)로 두 번 호출하는 것과 같아요 */}
-      <MedicationCard medication={tylenol} mealTiming="AFTER_MEAL" times={['08:00', '20:00']} highlight />
-      <MedicationCard medication={omega} mealTiming="AFTER_MEAL" times={['08:00']} />
+      <MedicationCard medication={tylenol} mealTiming="AFTER_MEAL" doseQty={1} times={['08:00', '20:00']} highlight />
+      <MedicationCard medication={omega} mealTiming="AFTER_MEAL" doseQty={2} times={['08:00']} />
     </section>
   );
 }
@@ -247,10 +250,10 @@ export default function App() {
 ```
 오늘 먹을 약
 ┌ 타이레놀
-│ 500mg · [식후] · 08:00, 20:00     ← 굵게 (highlight)
+│ 500mg · 1정 · [식후] · 08:00, 20:00     ← 굵게 (highlight)
 └ 메모: 두통 있을 때
 ┌ 오메가3
-└ 1000mg · [식후] · 08:00           ← memo가 없어서 footer 없음
+└ 1000mg · 2정 · [식후] · 08:00           ← memo가 없어서 footer 없음
 ```
 ```bash
 npx tsc -b && npm run lint

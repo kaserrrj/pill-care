@@ -220,20 +220,21 @@ export default defineConfig({
 ### 5. JSX 연습장 `src/lab/01-jsx.tsx`
 ```tsx
 // 모듈 ① JSX 연습장. 화면에 보이는 것과 코드를 나란히 비교해 보세요.
-import { MAX_DOSE_MG, type Medication } from '@shared';
+import { MAX_NAME_LENGTH, type Medication } from '@shared';
 
 // 컴포넌트 바깥: 렌더링할 때마다 새로 만들 필요 없는 값
 const med: Medication = {
   id: 1,
   userId: 1,
   name: '타이레놀',
-  doseMg: 500,
+  strength: '500mg',
   createdAt: '2027-01-06T09:00:00+09:00',
 };
 
 export function JsxLab() {
   const today = '2027-01-06'; // 일반 JS 값 (날짜 계산은 모듈 ⑪에서)
-  const isHighDose = med.doseMg >= 1000;
+  const doseQty = 1; // 한 번에 몇 정 (스케줄 정보라 Medication에는 없어요. 모듈 ②)
+  const isMany = doseQty >= 2;
 
   // return 뒤의 ( ... ) 안이 JSX. 결국 "화면 설명 객체"를 만드는 JS 식이에요.
   return (
@@ -241,7 +242,7 @@ export function JsxLab() {
       {/* 1. 중괄호 {} 안에는 JS "식"(값이 나오는 것)을 넣어요 */}
       <h1>{today} 복용 약</h1>
       <p>
-        {med.name} {med.doseMg}mg (하루 최대 {MAX_DOSE_MG}mg)
+        {med.name} {med.strength} (이름은 최대 {MAX_NAME_LENGTH}자)
       </p>
 
       {/* 2. 속성 이름: class 대신 className, for 대신 htmlFor */}
@@ -249,8 +250,8 @@ export function JsxLab() {
       <input id="memo" defaultValue={med.memo ?? ''} />
 
       {/* 3. style은 문자열이 아니라 객체, 속성 이름은 camelCase */}
-      <p style={{ color: isHighDose ? 'crimson' : 'seagreen', fontWeight: 'bold' }}>
-        {isHighDose ? '고용량' : '일반 용량'}
+      <p style={{ color: isMany ? 'crimson' : 'seagreen', fontWeight: 'bold' }}>
+        한 번에 {doseQty}정
       </p>
 
       {/* 4. 배열을 넣으면 차례로 그려요 (key는 모듈 ⑤에서) */}
@@ -276,9 +277,9 @@ export default function App() {
 저장하면 브라우저가 알아서 바뀌어요(HMR). 화면 결과:
 ```
 2027-01-06 복용 약
-타이레놀 500mg (하루 최대 4000mg)
+타이레놀 500mg (이름은 최대 200자)
 메모 [입력칸]
-일반 용량            ← 초록색 굵은 글씨
+한 번에 1정          ← 초록색 굵은 글씨
 • 아침 • 점심 • 저녁
 [][][][][0]          ← true/false/null/undefined는 안 보이고 0만 보임
 ```
@@ -362,7 +363,6 @@ npm run preview   # dist/를 http://localhost:4173 으로 띄움
 **시작 코드** `src/lab/tasks/01-task.tsx` (`App.tsx`에서 `JsxLab` 대신 `Task01`을 보여 주세요)
 ```tsx
 // 모듈 ① 직접 해보기
-import { MAX_DOSE_MG } from '@shared';
 
 // ── 과제 1: 메모가 있을 때만 "메모: ..." 한 줄 ──
 function MemoLine({ memo }: { memo?: string }) {
@@ -370,12 +370,15 @@ function MemoLine({ memo }: { memo?: string }) {
   return <p>(여기를 바꾸세요) {memo}</p>;
 }
 
-// ── 과제 2: 용량이 하루 최대치의 절반 이상이면 빨간 경고 ──
-function DoseWarning({ doseMg }: { doseMg: number }) {
-  const isHigh = false; // TODO: doseMg와 MAX_DOSE_MG로 계산
+// ── 과제 2: 한 번에 먹는 개수 (많으면 빨간 경고) ──
+const MANY_QTY = 3; // 한 번에 이만큼 이상이면 "많이 먹는 것"
+
+function DoseAmount({ doseQty }: { doseQty: number }) {
+  const text = `${doseQty}정`; // TODO: 0.5면 '반 정'
+  const isMany = false; // TODO: doseQty와 MANY_QTY로 계산
   const warningStyle = {}; // TODO: 빨간 글씨, 굵게 (style 객체)
-  console.log(doseMg, MAX_DOSE_MG, isHigh, warningStyle); // 다 만들면 이 줄은 지워요
-  return null; // TODO: isHigh면 <p style={...}>⚠ 고용량 주의</p>
+  console.log(isMany, warningStyle, MANY_QTY); // 다 만들면 이 줄은 지워요
+  return <p>{text}</p>; // TODO: isMany면 warningStyle을 적용하고 뒤에 ' ⚠ 확인 필요'
 }
 
 export function Task01() {
@@ -386,9 +389,9 @@ export function Task01() {
       <MemoLine />
       <MemoLine memo="" />
       <h2>과제 2</h2>
-      <DoseWarning doseMg={500} />
-      <DoseWarning doseMg={2000} />
-      <DoseWarning doseMg={3000} />
+      <DoseAmount doseQty={1} />
+      <DoseAmount doseQty={0.5} />
+      <DoseAmount doseQty={3} />
     </section>
   );
 }
@@ -420,38 +423,45 @@ function MemoLine({ memo }: { memo?: string }) {
 
 **확인**: 과제 1 아래에 `메모: 두통 있을 때` 한 줄만 보이면 성공.
 
-### 과제 2. 고용량 경고 (15분)
-**상황**: 하루 최대 용량(`MAX_DOSE_MG` = 4000)의 **절반 이상**이면 빨간 경고를 보여 줘요.
+### 과제 2. 한 번에 먹는 개수 (15분)
+**상황**: 한 번에 먹는 개수(`doseQty`, 정)를 보여 줘요. 0.5는 `반 정`으로, 3정 이상이면 빨간 경고를 붙여요.
 
-| `doseMg` | 화면 |
+| `doseQty` | 화면 |
 |---|---|
-| 500 | (안 보임) |
-| 2000 | **⚠ 고용량 주의** (빨간 굵은 글씨) |
-| 3000 | **⚠ 고용량 주의** |
+| 1 | `1정` |
+| 0.5 | `반 정` |
+| 3 | **3정 ⚠ 확인 필요** (빨간 굵은 글씨) |
 
 **순서**
-1. `isHigh` 계산
-2. `warningStyle`에 빨간색·굵게
-3. `isHigh`가 아니면 `null`, 맞으면 경고 `<p>`
-4. `console.log` 줄 지우기
+1. `text`: 0.5면 `'반 정'`
+2. `isMany` 계산 (`MANY_QTY` 이상)
+3. `warningStyle`에 빨간색·굵게
+4. `isMany`일 때만 style과 ` ⚠ 확인 필요`
+5. `console.log` 줄 지우기
 
 **힌트**
 - CSS `font-weight` → JS 객체에선 `fontWeight` (camelCase).
-- 컴포넌트가 `null`을 return 하면 아무것도 안 그려요.
+- `style={조건 ? 객체 : undefined}`: `undefined`면 style 속성이 아예 안 붙어요.
+- 뒤에 붙는 글자는 과제 1의 `&&`.
 
 <details><summary>정답 보기</summary>
 
 ```tsx
-function DoseWarning({ doseMg }: { doseMg: number }) {
-  const isHigh = doseMg >= MAX_DOSE_MG / 2; // 절반 "이상"이라 >=
+function DoseAmount({ doseQty }: { doseQty: number }) {
+  const text = doseQty === 0.5 ? '반 정' : `${doseQty}정`;
+  const isMany = doseQty >= MANY_QTY;
   const warningStyle = { color: 'red', fontWeight: 'bold' };
-  if (!isHigh) return null;
-  return <p style={warningStyle}>⚠ 고용량 주의</p>;
+  return (
+    <p style={isMany ? warningStyle : undefined}>
+      {text}
+      {isMany && ' ⚠ 확인 필요'}
+    </p>
+  );
 }
 ```
 </details>
 
-**확인**: 경고가 두 줄(2000, 3000) 빨간 굵은 글씨로 나오면 성공.
+**확인**: `1정`, `반 정`이 보통 글씨, `3정 ⚠ 확인 필요`만 빨간 굵은 글씨면 성공.
 
 ### 생각해 보기 (선택)
 JSX `{ }` 안에 `if`문을 넣으면 왜 에러가 날까요? 원리 2 "JSX는 함수 호출로 바뀐다"를 떠올려 보세요.
@@ -471,7 +481,7 @@ JSX `{ }` 안에 `if`문을 넣으면 왜 에러가 날까요? 원리 2 "JSX는 
 
 ## 체크포인트
 - [ ] `npm run dev`로 연습장 화면이 뜨고, 저장하면 새로고침 없이 바뀐다
-- [ ] `@shared`에서 `Medication`, `MAX_DOSE_MG`를 import 해서 쓸 수 있다
+- [ ] `@shared`에서 `Medication`, `MAX_NAME_LENGTH`를 import 해서 쓸 수 있다
 - [ ] 원리 1의 "브라우저가 React 앱을 띄우는 순서"를 보지 않고 말로 설명할 수 있다
 - [ ] JSX가 무엇으로 바뀌는지(함수 호출 → 객체) 설명할 수 있다
 - [ ] `npx tsc -b`, `npm run lint` 통과

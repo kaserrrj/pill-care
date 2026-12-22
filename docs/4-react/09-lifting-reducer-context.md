@@ -293,7 +293,7 @@ export function TodayDoseList({ doses, medications, statusByKey, onMark, onUndo,
           const isDue = !status && nowHHmm !== undefined && d.time <= nowHHmm;
           return (
             <li key={d.key} className={status ? `done ${status.toLowerCase()}` : undefined}>
-              <span className="time">{d.time}</span> {med?.name ?? '(삭제된 약)'} <MealBadge timing={d.mealTiming} />
+              <span className="time">{d.time}</span> {med?.name ?? '(삭제된 약)'} {d.doseQty}정 <MealBadge timing={d.mealTiming} />
               {isDue && <strong className="due">지금 드세요</strong>}
               {status ? (
                 <span className="status">
@@ -442,8 +442,8 @@ export default function App() {
 2026-12-21 오늘 복용 (지금 08:00)
 나님, 오늘 0 / 2 복용 (0%)
 ☐ 처리한 항목 숨기기
-08:00 오메가3 [식후] 지금 드세요   먹었어요 건너뛰기
-09:00 비타민D [아무때나]           먹었어요 건너뛰기
+08:00 오메가3 2정 [식후] 지금 드세요   먹었어요 건너뛰기
+09:00 비타민D 1정 [아무때나]           먹었어요 건너뛰기
 ```
 | 한 것 | 결과 |
 |---|---|

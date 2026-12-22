@@ -452,8 +452,8 @@ export function rateByMedication(
 // 확인용: node src/lab/tasks/12-task.ts
 // 2027-01-11(월)~01-13(수) 3일. 오메가3(매일 08시)는 3번 중 2번, 비타민D(월·수·금 09시)는 2번 중 2번 먹음
 const schedules: MedicationSchedule[] = [
-  { id: 12, medicationId: 2, schedule: { kind: 'DAILY', times: ['08:00'] }, mealTiming: 'AFTER_MEAL', startDate: '2026-12-01' },
-  { id: 13, medicationId: 3, schedule: { kind: 'WEEKLY', days: [1, 3, 5], time: '09:00' }, mealTiming: 'ANYTIME', startDate: '2026-12-01' },
+  { id: 12, medicationId: 2, schedule: { kind: 'DAILY', times: ['08:00'] }, mealTiming: 'AFTER_MEAL', doseQty: 2, startDate: '2026-12-01' },
+  { id: 13, medicationId: 3, schedule: { kind: 'WEEKLY', days: [1, 3, 5], time: '09:00' }, mealTiming: 'ANYTIME', doseQty: 1, startDate: '2026-12-01' },
 ];
 const at = (d: string, t: string) => `${d}T${t}:00+09:00`;
 const intakes: IntakeRecord[] = [
