@@ -1,0 +1,124 @@
+// 약 복용 앱 ERD (2026-12-22 확정). dbdiagram.io에 붙여 넣으면 그림이 나와요.
+// 공통 6컬럼(created_at·created_by·updated_at·updated_by·deleted_at·deleted_by)은 모든 테이블에 있어요.
+// 삭제는 deleted_at을 채우는 플래그 방식이라 유니크는 "살아 있는 줄끼리"만 검사해요 (schema.sql의 부분 인덱스).
+
+Table app_user {
+  id bigint [pk, increment]
+  email varchar(255) [not null, note: '로그인 아이디, 대소문자 무시 중복 금지']
+  password_hash varchar(100) [not null]
+  nickname varchar(50) [not null]
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+  Note: 'S01 로그인, S01-2 회원가입'
+}
+
+Table user_setting {
+  user_id bigint [pk, ref: - app_user.id]
+  remind_enabled boolean [not null, default: true]
+  remind_after_min smallint [not null, default: 15]
+  breakfast_time time [not null, default: '08:00']
+  lunch_time time [not null, default: '12:30']
+  dinner_time time [not null, default: '18:30']
+  refill_notice_days smallint [not null, default: 7]
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+  Note: 'S11 설정, 사용자당 1줄'
+}
+
+Table share_permission {
+  id bigint [pk, increment]
+  owner_user_id bigint [not null, ref: > app_user.id]
+  viewer_user_id bigint [not null, ref: > app_user.id]
+  role varchar(10) [not null, default: 'VIEW', note: 'VIEW | EDIT']
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+  Note: 'S08 가족 공유 (나중, 테이블만)'
+}
+
+Table medication {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > app_user.id]
+  name varchar(200) [not null]
+  item_seq varchar(20) [note: '식약처 품목기준코드 (DUR 확인용)']
+  strength varchar(30) [note: '5mg, 25mcg']
+  memo text
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+  Note: 'S03 목록, S04 등록, S10 사진 등록'
+}
+
+Table medication_schedule {
+  id bigint [pk, increment]
+  medication_id bigint [not null, ref: > medication.id]
+  kind varchar(10) [not null, note: 'DAILY | WEEKLY | INTERVAL']
+  meal_timing varchar(15) [not null, default: 'ANYTIME', note: 'BEFORE_MEAL | AFTER_MEAL | ANYTIME']
+  every_hours smallint [note: 'INTERVAL일 때만']
+  dose_qty "numeric(4,1)" [not null, default: 1, note: '한 번에 몇 정']
+  start_date date [not null]
+  end_date date [note: '처방 기간으로 계산, 비우면 계속']
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+  Note: 'S04 언제·식사·처방 기간. 시각·주기를 고치면 기존 줄은 끝내고 새 줄'
+}
+
+Table schedule_time {
+  id bigint [pk, increment]
+  schedule_id bigint [not null, ref: > medication_schedule.id]
+  weekday smallint [note: '0=일 ~ 6=토, 매일이면 NULL']
+  time_of_day time [not null, note: 'INTERVAL은 첫 시각']
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+}
+
+Table intake_record {
+  id bigint [pk, increment]
+  user_id bigint [not null, ref: > app_user.id, note: '조회·권한 확인용']
+  schedule_id bigint [not null, ref: > medication_schedule.id]
+  scheduled_at timestamptz [not null, note: '먹어야 했던 시각']
+  status varchar(10) [not null, note: 'TAKEN | SKIPPED | MISSED']
+  taken_at timestamptz [note: 'TAKEN일 때만']
+  created_at timestamptz [not null]
+  created_by bigint
+  updated_at timestamptz [not null]
+  updated_by bigint
+  deleted_at timestamptz
+  deleted_by bigint
+  Note: 'S02 체크, S06 보기, S06-2 고치기. 같은 회차는 살아 있는 줄 하나만'
+}
+
+Table change_history {
+  id bigint [pk, increment]
+  user_id bigint [not null, note: '데이터 주인 (탈퇴 시 삭제용, FK 없음)']
+  table_name varchar(40) [not null]
+  row_id bigint [not null]
+  action varchar(6) [not null, note: 'INSERT | UPDATE | DELETE']
+  before_data jsonb
+  after_data jsonb
+  changed_at timestamptz [not null]
+  changed_by bigint
+  Note: '백엔드 공통 코드가 기록 (DB 트리거 안 씀)'
+}
