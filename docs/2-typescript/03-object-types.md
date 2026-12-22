@@ -211,7 +211,7 @@ console.log(g, g ?? 0);     // undefined 0
 |---|---|---|
 | interface, type | PascalCase | `Medication`, `DoseSchedule` |
 | 변수, 함수, 속성 | camelCase | `doseMg`, `printName` |
-| 바뀌지 않는 설정 상수 | UPPER_SNAKE_CASE | `MAX_DOSE_MG` |
+| 바뀌지 않는 설정 상수 | UPPER_SNAKE_CASE | `MAX_NAME_LENGTH` |
 | 리터럴 값(서버와 맞출 값) | UPPER_SNAKE_CASE 문자열 | `'AFTER_MEAL'` |
 | 파일 | kebab-case 또는 camelCase, 프로젝트 안에서 통일 | `medication.ts` |
 

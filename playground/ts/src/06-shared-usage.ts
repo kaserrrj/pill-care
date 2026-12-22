@@ -6,6 +6,7 @@ const schedule: MedicationSchedule = {
   medicationId: 1,
   schedule: { kind: 'DAILY', times: ['08:00', '20:00'] },
   mealTiming: 'AFTER_MEAL',
+  doseQty: 1,
   startDate: '2026-12-22',
 };
 

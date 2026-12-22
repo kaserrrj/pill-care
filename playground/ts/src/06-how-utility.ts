@@ -26,7 +26,7 @@ console.log('2.', s1, s2, s3);
 
 // ── 3. Omit = Pick + Exclude ──
 type MyOmit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>; // 남길 키 = 전체 키 - 뺄 키
-const o: MyOmit<Medication, 'id' | 'userId' | 'createdAt'> = { name: '비타민D', doseMg: 1000 };
+const o: MyOmit<Medication, 'id' | 'userId' | 'createdAt'> = { name: '비타민D', strength: '25mcg' };
 console.log('3.', o);
 
 // ── 4. Partial은 한 겹만 ──

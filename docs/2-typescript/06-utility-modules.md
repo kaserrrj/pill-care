@@ -12,7 +12,7 @@
 ## 원리: 타입 하나에서 여러 모양을 파생시킨다
 ```mermaid
 flowchart TD
-  M["Medication<br/>id, userId, name, doseMg, memo?, createdAt"] -->|"Omit#lt;'id' #124; 'userId' #124; 'createdAt'#gt;"| C["CreateMedicationInput<br/>(등록 폼)"]
+  M["Medication<br/>id, userId, name, itemSeq?, strength?, memo?, createdAt"] -->|"Omit#lt;'id' #124; 'userId' #124; 'createdAt'#gt;"| C["CreateMedicationInput<br/>(등록 폼)"]
   C -->|"Partial"| U["UpdateMedicationInput<br/>(수정: 바꿀 것만)"]
   M -->|"Pick#lt;'id' #124; 'name'#gt;"| S["MedSummary<br/>(목록 한 줄)"]
   M -->|"Readonly"| R["FrozenMed"]
@@ -30,7 +30,7 @@ type MyPartial<T> = { [K in keyof T]?: T[K] };
 Java로 치면 "필드 목록을 for문으로 돌면서 새 클래스를 찍어 내는" 걸 **타입 수준에서** 하는 거예요. `Medication`에 적용하면 이렇게 계산돼요.
 ```mermaid
 flowchart LR
-  A["keyof Medication<br/>'id' | 'userId' | 'name' | 'doseMg' | 'memo' | 'createdAt'"] --> B["K = 'id' → id?: number<br/>K = 'name' → name?: string<br/>... 키마다 반복"]
+  A["keyof Medication<br/>'id' | 'userId' | 'name' | 'itemSeq' | 'strength' | 'memo' | 'createdAt'"] --> B["K = 'id' → id?: number<br/>K = 'name' → name?: string<br/>... 키마다 반복"]
   B --> C["MyPartial#lt;Medication#gt;<br/>{ id?: number; name?: string; ... }"]
 ```
 | 유틸리티 | 정의(개념) | 읽는 법 |
@@ -74,7 +74,7 @@ console.log('2.', s1, s2, s3);
 
 // ── 3. Omit = Pick + Exclude ──
 type MyOmit<T, K extends keyof T> = Pick<T, Exclude<keyof T, K>>; // 남길 키 = 전체 키 - 뺄 키
-const o: MyOmit<Medication, 'id' | 'userId' | 'createdAt'> = { name: '비타민D', doseMg: 1000 };
+const o: MyOmit<Medication, 'id' | 'userId' | 'createdAt'> = { name: '비타민D', strength: '25mcg' };
 console.log('3.', o);
 
 // ── 4. Partial은 한 겹만 ──
@@ -92,7 +92,7 @@ console.log('5.', Object.isFrozen(frozen));
 ```
 1. { name: '타이레놀' } { id: 1, name: '오메가3' } { MON: 1, TUE: 2 } { a: 1 }
 2. MISSED TAKEN 식후
-3. { name: '비타민D', doseMg: 1000 }
+3. { name: '비타민D', strength: '25mcg' }
 4. { alarm: { enabled: false, minutesBefore: 10 } }
 5. true
 ```
@@ -106,7 +106,7 @@ TS 코드에는 **두 세계**가 섞여 있어요. 이걸 구분하면 `typeof`
 |---|---|---|
 | 만드는 문법 | `const`, `let`, `function`, `class` | `type`, `interface` |
 | 쓰는 자리 | `=` 오른쪽, 함수 인자, `console.log(...)` | `:` 뒤, `<...>` 안, `type X =` 오른쪽 |
-| 예 | `MAX_DOSE_MG`, `makeMed` | `Medication`, `MealTiming` |
+| 예 | `MAX_NAME_LENGTH`, `makeMed` | `Medication`, `MealTiming` |
 
 - 타입을 값 자리에 쓰면 에러예요: `console.log(Medication)` → `only refers to a type`(모듈 ①).
 - 반대로 **값에서 타입을 뽑을 때**는 타입 자리에서 `typeof 값`을 써요.
@@ -144,7 +144,7 @@ flowchart LR
 ### 원리 4: import 하면 실제로 무슨 일이 일어나나
 ```mermaid
 flowchart TD
-  A["import { MAX_DOSE_MG } from '../../../shared/src/index.ts'"] --> B["① 경로 계산<br/>지금 파일 기준 상대 경로 → 실제 파일"]
+  A["import { MAX_NAME_LENGTH } from '../../../shared/src/index.ts'"] --> B["① 경로 계산<br/>지금 파일 기준 상대 경로 → 실제 파일"]
   B --> C["② 형식 결정<br/>가장 가까운 package.json의 type: module → ES 모듈"]
   C --> D{"③ 이미 불러온 적 있나?<br/>(모듈 캐시)"}
   D -->|"처음"| E["④ 파일 최상위 코드를 한 번 실행<br/>export 목록을 만들어 캐시에 저장"]
@@ -195,13 +195,13 @@ count = 2
 ```ts
 // TS (06-utility-modules.ts)
 import type { CreateMedicationInput, Medication, UpdateMedicationInput } from '../../../shared/src/index.ts';
-import { MAX_DOSE_MG } from '../../../shared/src/index.ts';
+import { MAX_NAME_LENGTH } from '../../../shared/src/index.ts';
 ```
 ```js
 // JS 결과: import type 줄은 사라지고, 값 import만 남음 (.ts → .js 로 바뀜)
-import { MAX_DOSE_MG } from '../../../shared/src/index.js';
+import { MAX_NAME_LENGTH } from '../../../shared/src/index.js';
 ```
-`verbatimModuleSyntax`를 켠 이유가 이거예요. **어떤 import가 지워지고 어떤 게 남는지 코드만 봐도 알 수 있게** 해요. 한 줄에 섞어 쓸 수도 있어요: `import { type Medication, MAX_DOSE_MG } from '...'`.
+`verbatimModuleSyntax`를 켠 이유가 이거예요. **어떤 import가 지워지고 어떤 게 남는지 코드만 봐도 알 수 있게** 해요. 한 줄에 섞어 쓸 수도 있어요: `import { type Medication, MAX_NAME_LENGTH } from '...'`.
 
 > 순환 import 주의: a가 b를, b가 다시 a를 import 하면 한쪽이 아직 실행이 덜 된 상태로 값을 받아 `undefined`가 될 수 있어요. `shared/`는 타입과 상수만 두고 다른 폴더를 import 하지 않게 해서 이런 꼬임을 피해요.
 
@@ -250,15 +250,16 @@ import { MAX_DOSE_MG } from '../../../shared/src/index.js';
 > 이게 없으면 `A top-level 'export' modifier cannot be used ... in a CommonJS module` 에러가 나요(아래 "자주 막히는 곳").
 
 ### 2) `shared/src/medication.ts`
-필드는 **예시**예요. 3단계 화면·DB 설계(`docs/3-design`)에서 테이블과 대조하며 확정하니, 지금은 그대로 따라 쳐요.
+3단계 화면·DB 설계(`docs/3-design`)에서 테이블과 대조해 확정한 모양이에요. 그대로 따라 쳐요.
 ```ts
 // 약 한 개의 정보. 웹(React)과 앱(React Native)이 같이 써요.
-// 필드는 예시예요. 3단계 화면·DB 설계에서 테이블과 대조해 확정해요.
+// 3단계 화면·DB 설계에서 확정 (medication 테이블과 같은 모양, 컬럼은 snake_case → 속성은 camelCase)
 export interface Medication {
   id: number;
   userId: number; // 누구의 약인지 (가족 공유 대비, 처음부터 넣어 둠)
   name: string;
-  doseMg: number;
+  itemSeq?: string; // 식약처 품목기준코드: 검색·사진으로 고른 약만 있음 (병용 주의 확인용)
+  strength?: string; // 함량 '5mg', '25mcg' (단위가 여러 가지라 글자, 모르면 비움)
   memo?: string;
   createdAt: string; // ISO 날짜·시각 문자열 (JSON으로 주고받기 쉬움)
 }
@@ -270,11 +271,11 @@ export type CreateMedicationInput = Omit<Medication, 'id' | 'userId' | 'createdA
 export type UpdateMedicationInput = Partial<CreateMedicationInput>;
 
 // 값도 export 할 수 있어요 (타입과 달리 실행 때 남음)
-export const MAX_DOSE_MG = 4000;
+export const MAX_NAME_LENGTH = 200; // 약 이름 최대 길이 (DB varchar(200)과 같게)
 ```
 ### 3) `shared/src/schedule.ts` (모듈 ④의 판별 유니온)
 ```ts
-// 복용 스케줄 (모듈 ④의 판별 유니온). 필드는 3단계 설계에서 확정해요.
+// 복용 스케줄 (모듈 ④의 판별 유니온). 3단계 설계에서 확정
 export type MealTiming = 'BEFORE_MEAL' | 'AFTER_MEAL' | 'ANYTIME';
 
 export type DoseSchedule =
@@ -288,8 +289,9 @@ export interface MedicationSchedule {
   medicationId: number;
   schedule: DoseSchedule;
   mealTiming: MealTiming;
+  doseQty: number; // 한 번에 몇 정 (0.5정도 가능)
   startDate: string; // 'YYYY-MM-DD'
-  endDate?: string; // 없으면 계속 복용
+  endDate?: string; // 'YYYY-MM-DD' 처방 기간으로 계산, 없으면 계속 복용
 }
 ```
 ### 4) `shared/src/intake.ts`: 판별 유니온 + 교차 타입 응용
@@ -327,17 +329,17 @@ import type {
   Medication,
   UpdateMedicationInput,
 } from '../../../shared/src/index.ts';
-import { MAX_DOSE_MG } from '../../../shared/src/index.ts'; // 값은 일반 import
+import { MAX_NAME_LENGTH } from '../../../shared/src/index.ts'; // 값은 일반 import
 
-const input: CreateMedicationInput = { name: '타이레놀', doseMg: 500 };
-// const bad: CreateMedicationInput = { id: 1, name: 'x', doseMg: 1 }; // ❌ id는 빠진 타입
+const input: CreateMedicationInput = { name: '타이레놀', strength: '500mg' };
+// const bad: CreateMedicationInput = { id: 1, name: 'x' }; // ❌ id는 빠진 타입
 
 const patch: UpdateMedicationInput = { memo: '식후' }; // 전부 선택이라 일부만 OK
 
 // ── 자주 쓰는 유틸리티 타입 ──
 type MedSummary = Pick<Medication, 'id' | 'name'>; // 골라내기
 type FrozenMed = Readonly<Medication>; // 전부 readonly
-type FullMed = Required<Medication>; // memo까지 필수
+type FullMed = Required<Medication>; // ?가 붙은 itemSeq·strength·memo까지 필수
 type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 type CountByDay = Record<Weekday, number>; // 키 7개가 모두 있어야 함
 
@@ -345,13 +347,13 @@ const summary: MedSummary = { id: 1, name: input.name };
 const counts: CountByDay = { MON: 3, TUE: 3, WED: 2, THU: 3, FRI: 3, SAT: 1, SUN: 0 };
 
 function create(i: CreateMedicationInput, id: number): FrozenMed {
-  if (i.doseMg > MAX_DOSE_MG) throw new Error('1회 용량이 너무 커요');
+  if (i.name.length > MAX_NAME_LENGTH) throw new Error('약 이름이 너무 길어요');
   return { ...i, id, userId: 1, createdAt: new Date().toISOString() };
 }
 const saved = create(input, 1);
 // saved.name = '다른 약';  // ❌ Readonly
 
-const full: FullMed = { ...saved, memo: saved.memo ?? '' };
+const full: FullMed = { ...saved, itemSeq: saved.itemSeq ?? '', strength: saved.strength ?? '', memo: saved.memo ?? '' };
 
 // ReturnType / Parameters: 함수에서 타입 뽑기
 type Created = ReturnType<typeof create>; // Readonly<Medication>
@@ -380,6 +382,7 @@ const schedule: MedicationSchedule = {
   medicationId: 1,
   schedule: { kind: 'DAILY', times: ['08:00', '20:00'] },
   mealTiming: 'AFTER_MEAL',
+  doseQty: 1,
   startDate: '2026-12-22',
 };
 
