@@ -35,3 +35,20 @@ function findById<T extends { id: number }>(list: T[], id: number): T | undefine
 }
 const meds = res.ok ? res.data : [];
 console.log('3. findById:', findById(meds, 1)?.name, findById(meds, 99)); // 3. findById: 타이레놀 undefined
+
+// ── 4. keyof: 객체 키 이름들의 유니온 ──
+type MedKey = keyof Medication; // 'id' | 'name'
+const key: MedKey = 'name';
+// const badKey: MedKey = 'dose'; // ❌ Medication에 없는 키
+
+function pluck<T, K extends keyof T>(list: T[], k: K): T[K][] {
+  return list.map((x) => x[k]); // T[K]: T에서 키 K의 값 타입
+}
+
+const records = [
+  { date: '2026-12-21', medId: 1 },
+  { date: '2026-12-21', medId: 2 },
+  { date: '2026-12-22', medId: 1 },
+];
+console.log('4. keyof:', key, pluck(records, 'medId'), pluck(records, 'date'));
+// 4. keyof: name [ 1, 2, 1 ] [ '2026-12-21', '2026-12-21', '2026-12-22' ]

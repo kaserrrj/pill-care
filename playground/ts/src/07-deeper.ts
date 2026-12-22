@@ -36,3 +36,13 @@ function remindAfter(ms: number, medName: string): Promise<string> {
 }
 
 remindAfter(1000, '타이레놀').then((msg) => console.log(msg));
+
+function remindAfter2(ms: number, medName: string): Promise<string> {
+  return new Promise((resolve) => {
+    // ① Promise가 이 함수를 바로 실행하면서 resolve를 넣어 줌
+    setTimeout(() => {
+      // ② 타이머 등록, 매개변수 없음 (resolve 이름을 새로 만들지 않음)
+      resolve(`${medName} 드실 시간이에요`); // ③ ms 뒤에 "성공, 결과는 이 문자열" 신호
+    }, ms);
+  });
+}
