@@ -134,15 +134,133 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 2. `public` 오른쪽 클릭 → **View Diagram** (또는 테이블 하나 열고 아래 **ER Diagram** 탭)
 3. 내가 dbdiagram에 그린 그림과 실제 DB가 같은지 비교
 
-## 직접 해보기
-- 모듈 ①의 화면 목록에서 "보여줄/입력받을 데이터"를 하나씩 짚으며, 저장할 곳이 예시 스키마에 **있는지** 표시해 보세요. 없으면 컬럼·테이블을 추가하고, 화면에 안 쓰이는 컬럼은 빼도 돼요.
-- 2단계에서 내가 `DoseSchedule`에 추가한 종류(예: `AS_NEEDED` 필요할 때만)가 있으면 스키마에 반영
-- 모듈 ①에서 적은 "그리면서 생긴 질문"에 테이블 기준으로 답 적기 (예: 식전/식후는 `medication_schedule.meal_timing`에)
-- `design/screens.md` 아래에 **TS ↔ 테이블 대조표**를 내 타입 기준으로 다시 작성
-- 결과: `design/erd.dbml`, `design/erd.png`, `design/schema.sql` 실행 성공
+## 직접 해보기: 내 화면이 예시 테이블에 다 담기는지 확인하기
 
-## 단계 점검 (자료 없이, 말로)
-화면 하나(S02 오늘 복용 추천)를 골라, **그 화면을 띄우려면 어떤 테이블을 어떤 조건으로 조회해야 하는지** 자료를 보지 않고 학습 기록에 적어 보세요. SQL로 써도 되고 말로 써도 돼요. (힌트: 오늘 요일, `schedule_time.weekday`가 NULL이거나 오늘 요일, 기간 안의 스케줄, 이미 있는 `intake_record`)
+### 어떤 상황인가요
+모듈 ①에서 그린 화면 4장(S02, S04, S05, S06)에는 여러 데이터가 보이고 입력돼요. 예시 스키마(`schema-example.sql`)는 제가 미리 짐작해서 만든 거라, **내 화면과 딱 맞는지는 아직 몰라요.**
+그래서 화면 데이터를 한 줄씩 짚으면서 "이건 어느 테이블, 어느 컬럼에 들어가나?"를 표로 맞춰 보는 게 과제예요. 빈 곳이 나오면 테이블을 고치고요.
+
+### 완성하면 이런 모양이에요 (S02 예시)
+`design/screens.md` 맨 아래에 붙는 **화면 데이터 → 테이블 매핑표**예요.
+
+| 화면 | 데이터 | 저장 / 계산 | 어디에? (테이블.컬럼 또는 계산 방법) |
+|---|---|---|---|
+| S02 | 약 이름 | 저장 | `medication.name` |
+| S02 | 먹을 시각 | 저장 | `schedule_time.time_of_day` |
+| S02 | 식전/식후 | 저장 | `medication_schedule.meal_timing` |
+| S02 | 상태(먹음/건너뜀) | 저장 | `intake_record.status` (기록이 없으면 "아직") |
+| S02 | 3개 중 1개 먹음 | 계산 | 오늘 `intake_record`에서 TAKEN 개수 ÷ 오늘 먹을 개수 |
+
+### 시작 틀
+아래를 `design/screens.md` 맨 아래에 붙이고 `?`를 채워요. 줄은 내 화면에 맞게 늘려요.
+```markdown
+## 화면 데이터 → 테이블 매핑
+| 화면 | 데이터 | 저장 / 계산 | 어디에? |
+|---|---|---|---|
+| S02 | 약 이름 | 저장 | medication.name |
+| S02 | 용량 | ? | ? |
+| S04 | 스케줄 종류(매일/요일/N시간) | ? | ? |
+| S04 | 요일 체크 | ? | ? |
+| S04 | 시작일·종료일 | ? | ? |
+| S05 | 날짜별 색 | ? | ? |
+| S06 | 실제 먹은 시각 | ? | ? |
+
+## 담을 곳이 없던 데이터와 고친 내용
+- (없으면 "없음")
+```
+
+### 순서 (한 칸씩)
+1. 예시 스키마를 내 폴더로 복사해서 실행해요. 여기서부터는 **`design/schema.sql`이 내 것**이에요.
+   ```bash
+   cp docs/3-design/schema-example.sql design/schema.sql
+   docker exec -i pill-postgres psql -U pill -d pillcare < design/schema.sql
+   ```
+2. DBeaver에서 테이블 목록을 열어 두고(따라치기 4), 시작 틀의 `?`를 위에서부터 채워요. 데이터 하나마다 테이블을 눈으로 훑으면서 "이 컬럼이구나"를 찾으면 돼요.
+3. 모듈 ①의 내 표에 있는데 시작 틀에 없는 데이터도 줄을 추가해서 채워요.
+4. **어디에도 담을 곳이 없는 데이터**가 나오면 `design/schema.sql`에 컬럼이나 테이블을 추가하고, "담을 곳이 없던 데이터" 칸에 한 줄 적어요. 고친 뒤 1번의 `docker exec` 명령을 다시 실행해서 에러가 없는지 봐요.
+5. 2단계에서 `DoseSchedule`에 종류를 더 만들었다면(예: `AS_NEEDED` 필요할 때만) 그것도 담을 수 있게 고쳐요.
+6. 모듈 ①의 "그리면서 생긴 질문"에 테이블 기준으로 답을 한 줄씩 달아요.
+7. 마지막으로 `design/erd.dbml`도 바뀐 내용으로 고치고 dbdiagram에서 PNG를 다시 내보내요.
+
+### 힌트 (막히면 펼쳐 보세요)
+<details><summary>"저장"과 "계산"이 헷갈려요</summary>
+
+기록을 고치면 같이 바뀌어야 하는 값이면 **계산**이에요. 달성률, "N개 중 M개", 달력 색이 그래요. 사람이 입력하거나 그 순간에 일어난 사실(먹은 시각, 약 이름)이면 **저장**이에요.
+</details>
+
+<details><summary>요일 체크는 어디에 들어가요?</summary>
+
+`schedule_time` 테이블에 **요일 하나당 한 줄**로 들어가요. 월·목 09:00이면 `(weekday=1, 09:00)`, `(weekday=4, 09:00)` 두 줄. 매일이면 `weekday`가 NULL이에요. `seed-example.sql`의 비타민D를 보면 똑같이 들어가 있어요.
+</details>
+
+<details><summary>아침엔 식전, 저녁엔 식후로 먹는 약은요?</summary>
+
+식전/식후는 `medication_schedule.meal_timing`에 있어요. 약 하나에 **스케줄을 두 개** 만들면 돼요(아침 스케줄은 식전, 저녁 스케줄은 식후). 테이블은 고칠 필요 없어요.
+</details>
+
+<details><summary>AS_NEEDED(필요할 때만)를 추가하려면?</summary>
+
+`medication_schedule.kind`의 CHECK 목록에 `'AS_NEEDED'`를 추가해요. 정해진 시각이 없으니 `schedule_time` 줄은 안 만들어요. 복용 기록은 먹을 때마다 `intake_record`에 `scheduled_at` = 먹은 시각, `status` = TAKEN으로 넣으면 돼요.
+</details>
+
+<details><summary>컬럼을 추가했는데 seed-example.sql이 에러가 나요</summary>
+
+새 컬럼에 `NOT NULL`을 붙였는데 seed가 그 값을 안 넣어서 그래요. 기본값(`DEFAULT ...`)을 주거나 NULL을 허용하면 돼요.
+</details>
+
+### 다 됐는지 확인하는 방법
+- [ ] 매핑표에 `?`가 하나도 없다
+- [ ] 아래 두 명령이 에러 없이 끝난다 (내 스키마로 다시 만들고 예시 데이터 넣기)
+  ```bash
+  docker exec -i pill-postgres psql -U pill -d pillcare < design/schema.sql
+  docker exec -i pill-postgres psql -U pill -d pillcare < docs/3-design/seed-example.sql
+  ```
+  컬럼 이름을 바꿨다면 seed도 내 것으로 복사(`design/seed.sql`)해서 맞춰요.
+- [ ] dbdiagram 그림과 DBeaver ER 다이어그램이 같은 모양이다
+
+## 단계 점검: S02 화면을 띄우는 조회를 말로 설명하기
+
+### 어떤 상황인가요
+엄마가 **2026-12-31(목) 아침**에 앱을 열었어요. S02에 "오늘 먹을 약 3개"가 시간순으로 떠야 해요. 이 목록을 DB에서 꺼내려면 어떤 테이블을 어떤 조건으로 봐야 할지, **자료를 덮고** 학습 기록에 적어 보는 게 점검이에요. SQL이 아니라 말로 적어도 충분해요.
+
+### 기대하는 결과
+```
+ time_of_day |  name   | meal_timing | status
+-------------+---------+-------------+--------
+ 08:00       | 혈압약  | AFTER_MEAL  | TAKEN
+ 09:00       | 비타민D | ANYTIME     | 아직
+ 20:00       | 혈압약  | AFTER_MEAL  | 아직
+```
+
+### 시작 틀 (빈칸 채우기)
+```markdown
+- 출발 테이블: ____ (사용자 1의 약)
+- 이어 붙일 테이블: ____ → ____ (스케줄과 그 시각들)
+- 조건 1. 기간: 스케줄의 ____ 가 오늘 이전이고, ____ 가 없거나 오늘 이후
+- 조건 2. 요일: schedule_time.weekday 가 ____ 이거나 ____
+- 상태: ____ 테이블을 "있으면 붙이고 없으면 '아직'"으로 연결 (어떤 JOIN?)
+- 정렬: ____ 순서
+```
+
+### 힌트 (막히면 펼쳐 보세요)
+<details><summary>비타민D는 왜 목요일에 나와요?</summary>
+
+비타민D는 `weekday`가 1(월), 4(목)인 줄만 있어요. 12/31은 목요일(4)이라 나오고, 혈압약은 `weekday`가 NULL(매일)이라 늘 나와요.
+</details>
+
+<details><summary>"있으면 붙이고 없으면 아직"은 어떤 JOIN이에요?</summary>
+
+`LEFT JOIN`이에요. 아직 기록이 없는 회차도 목록에는 나와야 하니까요. 기록이 없으면 `status`가 NULL이라 `coalesce(status, '아직')`로 바꿔 보여 줘요.
+</details>
+
+<details><summary>날짜와 시각을 합쳐 기록과 비교하려면?</summary>
+
+`intake_record.scheduled_at`은 시간대가 있는 시각이에요. 오늘 날짜와 `schedule_time.time_of_day`를 더하면(`date '2026-12-31' + t.time_of_day`) "12/31 08:00"이 되고, 거기에 `AT TIME ZONE 'Asia/Seoul'`을 붙이면 한국 시간 기준 시각이 돼요. 이걸 LEFT JOIN 조건에 넣어요.
+</details>
+
+### 다 됐는지 확인하는 방법
+- [ ] 시작 틀의 빈칸을 자료 없이 채웠다
+- [ ] (선택) 빈칸 틀을 SQL로 옮겨 실행했을 때 기대 결과와 같은 3줄이 나온다. 다르면 무엇을 빠뜨렸는지 학습 기록에 적는다 (막히면 내 SQL을 붙여서 물어보세요)
 
 ## 자주 막히는 곳
 - **`relation "user" ...` 문법 에러**: `user`는 PostgreSQL 예약어예요. 그래서 `app_user`.
@@ -176,6 +294,6 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 - 화면 데이터와 테이블 모양이 다른 이유 (내 말로):
 - 예시 스키마에서 바꾼 것과 이유:
 - DoseSchedule 저장 방법으로 고른 것과 이유:
-- 단계 점검: S02 화면을 띄우는 조회 (말 또는 SQL):
+- 단계 점검: S02 화면을 띄우는 조회 (빈칸 틀 답, 처음에 빠뜨린 조건):
 - 막혔던 점과 해결:
 ```
