@@ -31,6 +31,77 @@ Promise.all      getMedications ████████
                  getTodayRecords ████████                             ≈ 300ms
 ```
 
+### Java에서 스레드를 따로 빼서 돌리는 것과 뭐가 다른가
+위 그림만 보면 "getMedications를 다른 스레드에 맡기고 메인은 딴 일 하는 것"과 비슷해 보여요. 결과적으로 **메인이 안 막힌다**는 점은 같아요. 차이는 **기다리는 동안 누가, 몇 명이 붙잡혀 있느냐**예요.
+```mermaid
+sequenceDiagram
+  participant M as Java 메인 스레드
+  participant W as 작업 스레드 (새로 만듦)
+  participant N as 네트워크
+  M->>W: executor.submit(getMedications)
+  M->>M: 다른 일 계속
+  W->>N: 요청 보냄
+  Note over W: 응답 올 때까지 이 스레드는<br/>블로킹 상태로 잠듦 (스레드 1개 점유)
+  N-->>W: 300ms 뒤 응답
+  W-->>M: future.get()으로 결과 전달
+```
+```mermaid
+sequenceDiagram
+  participant J as JS 스레드 (하나뿐)
+  participant O as OS / Node (libuv)
+  participant N as 네트워크
+  J->>O: 요청 맡김 (await)
+  J->>J: 다른 콜백 처리 (함수는 잠시 빠져나옴)
+  O->>N: 요청 보냄
+  Note over O: 잠든 스레드 없음<br/>OS가 "응답 오면 알려 줘"로 등록만 해 둠
+  N-->>O: 300ms 뒤 응답
+  O-->>J: 큐에 넣음 → 같은 JS 스레드가 await 다음 줄부터 이어서
+```
+| | Java: 스레드를 따로 뺌 | JS: async/await |
+|---|---|---|
+| 기다리는 동안 | 작업 스레드가 **잠든 채 자리 차지** | 아무 스레드도 안 잠듦. OS에 등록만 |
+| 동시에 1000개 기다리기 | 스레드 1000개(스레드당 메모리 약 1MB 내외, 전환 비용) 또는 스레드 풀 크기만큼만 | 스레드 1개로 충분 (아래 실습 1번: 약 100ms) |
+| 이어서 실행되는 곳 | 작업 스레드 (메인과 **동시에** 실행됨) | **같은 JS 스레드** (한 번에 하나씩) |
+| 공유 변수 | 동시에 건드릴 수 있어 `synchronized`, 락, `ConcurrentHashMap` 필요 | 동시에 실행될 일이 없어 락 불필요 (모듈 ⑦ run-to-completion) |
+| CPU 계산 여러 개 | 코어 여러 개로 **진짜 병렬** → 빨라짐 | 한 스레드가 차례로 → **안 빨라짐** (아래 실습 2번) |
+| 비슷한 것 | | WebFlux(Netty) 이벤트 루프, **Java 21 가상 스레드** |
+
+- 한 줄로: **Java 스레드는 "기다리는 사람을 한 명 더 고용"하는 것**, **JS async는 "기다리지 않고 벨이 울리면 다시 오는 것"** 이에요(모듈 ⑦ 식당 비유).
+- 그래서 JS는 **I/O가 많은 일(API 호출, DB 조회 대기)** 에 강하고, **계산이 많은 일**은 약해요. 계산을 정말 병렬로 돌리려면 Node의 `worker_threads`(진짜 스레드)를 따로 써요. 이 과정에서는 쓸 일이 없어요.
+- JDK 21의 **가상 스레드**는 Java가 같은 문제를 다른 방식으로 푼 거예요. 코드는 블로킹처럼 쓰지만, 기다리는 동안 JVM이 진짜 스레드를 놓아줘요. "기다릴 때 OS 스레드를 붙잡지 않는다"는 목표가 async/await와 같아요.
+
+확인해 보기 `src/08-vs-thread.ts` (선택):
+```ts
+// 스레드 없이 "기다리기" 1000개를 동시에: 기다리는 시간만 겹쳐요
+const sleep = (ms: number) => new Promise<void>((resolve) => setTimeout(resolve, ms));
+
+let t = Date.now();
+await Promise.all(Array.from({ length: 1000 }, () => sleep(100))); // 100ms 대기 1000개
+console.log(`1. 대기 1000개: ${Date.now() - t}ms`); // 약 100ms (스레드 1000개가 아님!)
+
+// 반면 CPU 계산은 겹쳐지지 않아요: 한 스레드가 차례로 계산
+function heavy(): number {
+  let sum = 0;
+  for (let i = 0; i < 30_000_000; i++) sum += i;
+  return sum;
+}
+t = Date.now();
+heavy();
+const one = Date.now() - t;
+
+t = Date.now();
+await Promise.all([1, 2, 3].map(async () => heavy())); // async로 감싸도 계산은 한 스레드에서 순서대로
+console.log(`2. 계산 1개 ${one}ms, 계산 3개(Promise.all) ${Date.now() - t}ms`); // 약 3배
+```
+```bash
+node src/08-vs-thread.ts
+```
+```
+1. 대기 1000개: 105ms
+2. 계산 1개 73ms, 계산 3개(Promise.all) 208ms
+```
+(ms는 PC마다 달라요.) 1번은 1000개를 기다려도 **100ms 한 번**이에요. 2번은 async로 감싸도 계산 3개가 **약 3배** 걸려요. "async = 다른 스레드에서 돈다"가 아니라는 증거예요.
+
 ### 원리 2: async/await는 then 체인을 다시 쓴 것
 같은 일을 하는 두 함수예요. 아래 실습 `08-deeper.ts`의 1·2번이에요.
 ```ts
