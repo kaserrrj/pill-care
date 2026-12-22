@@ -357,9 +357,9 @@ npm run preview   # dist/를 http://localhost:4173 으로 띄움
 `dist/assets/index-xxxx.js` 하나로 묶인 걸 볼 수 있어요(파일 이름의 xxxx는 내용이 바뀌면 바뀌는 해시값이라, 브라우저 캐시를 안전하게 쓸 수 있어요).
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
-시작 코드는 두 과제를 한 파일에 모았어요. `src/lab/tasks/01-task.tsx`로 만들고, `App.tsx`에서 `JsxLab` 대신 `Task01`을 보여 주세요.
+**시작 코드** `src/lab/tasks/01-task.tsx` (`App.tsx`에서 `JsxLab` 대신 `Task01`을 보여 주세요)
 ```tsx
 // 모듈 ① 직접 해보기
 import { MAX_DOSE_MG } from '@shared';
@@ -394,60 +394,72 @@ export function Task01() {
 }
 ```
 
-### 과제 1. 메모가 있을 때만 메모 줄 보이기 (10분)
-**상황**: 약 카드 아래에 "메모: 두통 있을 때" 같은 줄을 보여 주려고 해요. 그런데 메모가 없는 약도 있어서, 그때는 줄 자체가 안 보여야 해요.
+### 과제 1. 메모가 있을 때만 보이기 (10분)
+**상황**: 메모가 없는 약은 메모 줄이 아예 안 보여야 해요.
 
-**만들 것**: `MemoLine` 컴포넌트
-| 넘긴 `memo` | 화면 |
+| `memo` | 화면 |
 |---|---|
 | `'두통 있을 때'` | `메모: 두통 있을 때` |
-| 안 넘김(`undefined`) | (아무것도 안 보임) |
-| `''`(빈 문자열) | (아무것도 안 보임) |
+| 없음 / `''` | (안 보임) |
 
-**순서**
-1. `return` 줄을 지우고, "memo가 있으면 `<p>`, 아니면 아무것도 아님"을 JSX 식 하나로 써요.
-2. 저장하고 화면에 세 줄 중 **한 줄만** 보이는지 확인해요.
+**순서**: `MemoLine`의 `return`을 JSX 식 하나로 바꿔요.
 
-<details><summary>힌트 1: 어떤 문법?</summary>
+**힌트**
+- `왼쪽 && 오른쪽`은 왼쪽이 거짓이면 왼쪽 값을 돌려줘요. 원리 3의 `{count === total && <strong>…</strong>}` 모양.
+- `''`(빈 문자열)은 화면에 아무것도 안 그려요.
 
-이 모듈 해설 표의 "안 그려지는 값"과, 원리 3 예시의 `{count === total && <strong>…</strong>}` 모양을 떠올려 보세요. `왼쪽 && 오른쪽`은 왼쪽이 거짓이면 **왼쪽 값**을 돌려줘요.
+<details><summary>정답 보기</summary>
+
+```tsx
+function MemoLine({ memo }: { memo?: string }) {
+  return memo && <p>메모: {memo}</p>;
+}
+```
+`memo`가 `undefined`나 `''`면 그 값이 그대로 나와서 아무것도 안 보여요.
 </details>
-<details><summary>힌트 2: 빈 문자열은 괜찮나?</summary>
 
-`'' && <p>…</p>`의 결과는 `''`예요. 빈 문자열은 화면에 글자가 없으니 안 보여요. (숫자 `0`이었다면 `0`이 찍혀요. 모듈 ⑤에서 다시 나와요.)
-</details>
+**확인**: 과제 1 아래에 `메모: 두통 있을 때` 한 줄만 보이면 성공.
 
-**확인**: 화면의 과제 1 아래에 `메모: 두통 있을 때` **한 줄만** 있으면 성공.
+### 과제 2. 고용량 경고 (15분)
+**상황**: 하루 최대 용량(`MAX_DOSE_MG` = 4000)의 **절반 이상**이면 빨간 경고를 보여 줘요.
 
-### 과제 2. 고용량이면 빨간 경고 (15분)
-**상황**: 하루 최대 용량(`MAX_DOSE_MG` = 4000mg)의 **절반 이상**인 약은 눈에 띄게 경고하고 싶어요.
-
-**만들 것**: `DoseWarning` 컴포넌트
 | `doseMg` | 화면 |
 |---|---|
-| 500 | (아무것도 안 보임) |
-| 2000 | **⚠ 고용량 주의** (빨간 굵은 글씨) — 딱 절반도 경고 |
+| 500 | (안 보임) |
+| 2000 | **⚠ 고용량 주의** (빨간 굵은 글씨) |
 | 3000 | **⚠ 고용량 주의** |
 
 **순서**
-1. `isHigh`를 `doseMg`와 `MAX_DOSE_MG`로 계산해요(true/false).
-2. `warningStyle`에 빨간색·굵게를 넣어요.
-3. `return null`을 "isHigh면 `<p style={warningStyle}>⚠ 고용량 주의</p>`, 아니면 null"로 바꿔요.
-4. `console.log` 줄을 지워요.
+1. `isHigh` 계산
+2. `warningStyle`에 빨간색·굵게
+3. `isHigh`가 아니면 `null`, 맞으면 경고 `<p>`
+4. `console.log` 줄 지우기
 
-<details><summary>힌트 1: style 객체 모양</summary>
+**힌트**
+- CSS `font-weight` → JS 객체에선 `fontWeight` (camelCase).
+- 컴포넌트가 `null`을 return 하면 아무것도 안 그려요.
 
-CSS의 `color: red; font-weight: bold;`를 JS 객체로 바꾸면 키가 camelCase가 돼요. 따라치기의 `style={{ color: ..., fontWeight: ... }}`에서 바깥 `{}`를 빼면 변수에 담을 객체예요.
+<details><summary>정답 보기</summary>
+
+```tsx
+function DoseWarning({ doseMg }: { doseMg: number }) {
+  const isHigh = doseMg >= MAX_DOSE_MG / 2; // 절반 "이상"이라 >=
+  const warningStyle = { color: 'red', fontWeight: 'bold' };
+  if (!isHigh) return null;
+  return <p style={warningStyle}>⚠ 고용량 주의</p>;
+}
+```
 </details>
-<details><summary>힌트 2: 컴포넌트가 "아무것도 안 그리기"</summary>
 
-컴포넌트가 `null`을 return 하면 아무것도 안 그려요. 그래서 `if (!isHigh) return null;`을 먼저 쓰고 그 아래에서 경고를 return 해도 되고, 삼항 연산자 하나로 써도 돼요.
+**확인**: 경고가 두 줄(2000, 3000) 빨간 굵은 글씨로 나오면 성공.
+
+### 생각해 보기 (선택)
+JSX `{ }` 안에 `if`문을 넣으면 왜 에러가 날까요? 원리 2 "JSX는 함수 호출로 바뀐다"를 떠올려 보세요.
+
+<details><summary>정답 보기</summary>
+
+`<p>{if (a) {…}}</p>`는 `jsx('p', { children: if (a) {…} })`가 되는데, 함수 인자 자리에는 **값이 나오는 식**만 올 수 있어요. `if`는 값을 만들지 않는 **문**이라 들어갈 수 없어요. 그래서 삼항·`&&`를 써요.
 </details>
-
-**확인**: 과제 2 아래에 경고가 **두 줄**(2000, 3000) 빨간 글씨로 나오고, `npx tsc -b`가 조용하면 성공.
-
-### 생각해 보기 (선택, 기록에 한 줄)
-JSX의 `{ }` 안에 `if (a) { ... }`를 쓰면 에러가 나요. 원리 2의 "JSX는 `jsx('h1', { children: … })` 같은 함수 호출로 바뀐다"를 떠올려서, 함수 **인자 자리**에 `if`문을 넣을 수 있는지 생각해 보세요.
 
 ## 자주 막히는 곳
 - **`Operation cancelled`가 뜨고 아무것도 안 생김**: `frontend/`가 비어 있지 않아서예요(`.gitkeep`). 지우고 다시 실행하거나, 대화형으로 뜨는 질문에서 "Ignore files and continue"를 골라요.

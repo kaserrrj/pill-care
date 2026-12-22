@@ -464,20 +464,19 @@ DerivedWithEffect 렌더링 rate = 50
 - effect로 계산 값을 복사하면 화면이 **한 박자 늦고**, 렌더링이 **더 많이** 일어나요. Oxlint가 `react(set-state-in-effect)` 경고로 이 줄을 짚어 줘요.
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
 ### 과제 1. 놓친 약 개수를 탭 제목에 (20분)
-**상황**: 다른 탭에서 일하다가도 약 먹을 때를 알고 싶어요. 브라우저 **탭 제목**에 놓친 개수를 띄우면, 탭만 봐도 알 수 있어요. 탭 제목(`document.title`)은 React 바깥 세계라서 effect로 맞춰야 해요.
+**상황**: 다른 탭에 있어도 알 수 있게 **브라우저 탭 제목**에 놓친 개수를 띄워요. 탭 제목(`document.title`)은 React 바깥이라 effect로 맞춰요.
 
-**만들 것**: `DueTitle` 컴포넌트. 연습에서는 개수(`dueCount`)를 버튼으로 줄여 봐요.
-| 한 것 | 브라우저 탭 제목 |
+| 한 것 | 탭 제목 |
 |---|---|
 | 처음 (`dueCount` 2) | `(2) 약 먹을 시간` |
 | `하나 먹기` 1번 | `(1) 약 먹을 시간` |
-| `하나 먹기` 1번 더 (0) | `pill-care` |
-| 개수 2로 새로고침 후 `숨기기` | `pill-care` (화면에서 사라지면 원래대로) |
+| 1번 더 (0) | `pill-care` |
+| 새로고침 후 `숨기기` | `pill-care` (사라지면 원래대로) |
 
-**시작 코드**: `src/lab/tasks/07-task.tsx` (`App.tsx`에서 `Task07`을 보여 주세요)
+**시작 코드** `src/lab/tasks/07-task.tsx` (`App.tsx`에서 `Task07`을 보여 주세요)
 ```tsx
 // 모듈 ⑦ 직접 해보기 과제 1: 놓친 약 개수를 브라우저 탭 제목에
 import { useEffect, useState } from 'react';
@@ -510,65 +509,87 @@ export function Task07() {
 ```
 
 **순서**
-1. `title`을 `dueCount`로 계산해요(표의 두 모양). 화면의 `<p>`로 먼저 맞는지 봐요.
-2. effect 안에서 `document.title`을 바꿔요.
-3. effect에서 **정리 함수**를 돌려줘서 `'pill-care'`로 되돌려요.
-4. `console.log` 줄을 지워요.
+1. `title`을 `dueCount`로 계산 (화면의 `<p>`로 먼저 확인)
+2. effect에서 `document.title = title`
+3. effect가 정리 함수를 돌려줘서 `'pill-care'`로 되돌리기
+4. `console.log` 줄 지우기
 
-<details><summary>힌트 1: 왜 제목 글자는 effect 밖에서?</summary>
+**힌트**
+- 글자 계산은 바깥과 상관없으니 렌더링 중에(원리 5). effect는 "바깥에 적기"만.
+- 정리 함수 자리: 따라치기 `Clock`의 `return () => clearInterval(id);`.
+- 정리 함수는 사라질 때뿐 아니라 **다시 실행되기 직전**에도 불려요.
 
-원리 5: "props·state로 계산할 수 있는 건 렌더링 중에." 글자 계산은 바깥 세계와 상관없어요. effect가 할 일은 "계산된 글자를 바깥(`document.title`)에 적는 것" 하나뿐이에요.
+<details><summary>정답 보기</summary>
+
+```tsx
+function DueTitle({ dueCount }: { dueCount: number }) {
+  const title = dueCount > 0 ? `(${dueCount}) 약 먹을 시간` : 'pill-care';
+
+  useEffect(() => {
+    document.title = title;
+    return () => {
+      document.title = 'pill-care';
+    };
+  }, [title]);
+
+  return <p>지금 탭 제목이 되어야 할 값: {title}</p>;
+}
+```
 </details>
-<details><summary>힌트 2: 정리 함수 모양</summary>
 
-따라치기 `Clock`의 `return () => clearInterval(id);`와 같은 자리예요. `return () => { … };`
-</details>
-<details><summary>힌트 3: 정리 함수는 언제 불리나?</summary>
-
-화면에서 사라질 때만이 아니라, `title`이 바뀌어 effect가 **다시 실행되기 직전**에도 불려요. 그래서 개수가 2→1로 바뀔 때도 잠깐 `pill-care`로 돌아갔다가 바로 `(1) …`이 돼요. 눈에는 안 보일 만큼 빨라요.
-</details>
-
-**확인**: 표의 네 줄이 모두 맞으면 성공. 정리 함수 안에 `console.log('정리')`를 넣어 보면, 버튼을 누를 때마다 한 번씩 찍히는 것도 확인할 수 있어요.
-
-**더 해 보기(선택)**: 실제 `TodayPage`에서 "시각이 지났는데 아직 체크 안 한 개수"를 세서 `DueTitle`에 넘겨 보세요. 지금 시각 `HH:mm` 문자열과 `d.time`을 비교하면 돼요(모듈 ⑤ 과제 힌트 1과 같은 방법).
+**확인**: 표의 네 줄이 맞으면 성공.
 
 ### 과제 2. 다시 불러오기 버튼 (20분)
-**상황**: 가짜 서버는 가끔 실패해요(`failRate`). 실패했을 때 새로고침(F5) 말고 버튼으로 다시 불러오고 싶어요.
+**상황**: 불러오기가 실패했을 때 F5 대신 버튼으로 다시 불러와요.
 
-**만들 것**: `TodayPage`에 `다시 불러오기` 버튼
 | 한 것 | 화면 |
 |---|---|
-| 버튼 누름 | `불러오는 중…` → 목록 (또는 실패 문구) |
+| `다시 불러오기` 누름 | `불러오는 중…` → 목록 |
 | 실패 화면에서 누름 | 다시 시도 |
 
 **순서**
-1. 지금 effect는 `[date]`가 바뀔 때만 다시 실행돼요. `date`는 바뀌지 않으니, **버튼이 바꿀 수 있는 값**이 하나 필요해요.
-2. 숫자 state `reloadKey`를 만들어요(처음 0).
-3. 버튼을 누르면 1 늘려요.
-4. effect 의존성 배열에 `reloadKey`를 넣어요.
-5. 실패 화면(`if (error) return …`)에도 같은 버튼을 둬요.
+1. 숫자 state `reloadKey`(처음 0)
+2. 버튼을 누르면 1 늘리기
+3. effect 의존성 배열에 `reloadKey` 추가
+4. 실패 화면에도 같은 버튼
 
-<details><summary>힌트 1: effect 안에서 안 쓰는 값을 의존성에?</summary>
+**힌트**
+- effect는 의존성 값이 바뀌어야 다시 실행돼요. `date`는 안 바뀌니 **버튼이 바꿀 값**이 필요해요.
+- 실패 화면을 보려면 `fakeConfig.failRate`를 잠깐 `0.5`로.
 
-맞아요, `reloadKey`는 effect 본문에서 읽지 않아요. 그래서 린터가 "필요 없는 의존성"이라고 할 수도 있어요. "이 값이 바뀌면 다시 동기화하라"는 신호로 쓰는 거예요. 모듈 ⑧에서 이 방법을 `useTodayData`의 `reload`로 정리해요.
+<details><summary>정답 보기</summary>
+
+```tsx
+const [reloadKey, setReloadKey] = useState(0); // "다시 불러와" 신호
+
+useEffect(() => {
+  // …지금 코드 그대로…
+}, [date, reloadKey]); // reloadKey가 바뀌어도 다시 실행
+
+const reloadButton = <button onClick={() => setReloadKey((k) => k + 1)}>다시 불러오기</button>;
+
+if (loading) return <p>불러오는 중…</p>;
+if (error) return <p className="error">불러오기 실패: {error} {reloadButton}</p>;
+// 정상 화면의 <h1> 아래에도 {reloadButton}
+```
+`reloadKey`는 effect 안에서 읽지 않지만 "다시 동기화하라"는 신호로 써요. 모듈 ⑧에서 이걸 `useTodayData`의 `reload`로 정리해요.
 </details>
-<details><summary>힌트 2: 확인하기 쉽게</summary>
 
-`fakeConfig.failRate`를 잠깐 `0.5`로 올리면 실패 화면이 자주 나와요. 확인 후 원래대로.
-</details>
-
-**확인**: 버튼을 누를 때마다 `불러오는 중…`이 잠깐 보이고, 개발자 도구 Network가 아니라(가짜 서버라 안 보여요) 콘솔에 `fakeServer` 로그가 한 번씩 더 찍히면 성공.
+**확인**: 누를 때마다 `불러오는 중…`이 잠깐 보이면 성공.
 
 ### 실험 3 (선택). ignore가 없으면? (15분)
-`fakeConfig.delayMs`를 `3000`으로 바꾸고, `App`에 `TodayPage`를 숨기는 버튼을 만들어요.
-| | 내 예측 | 실제 |
+`fakeConfig.delayMs`를 `3000`으로, `App`에 `TodayPage` 숨기기 버튼을 만들어요.
+
+| | 예측 | 실제 |
 |---|---|---|
 | 불러오는 중에 숨기기 (ignore 있음) | ? | ? |
-| `if (ignore) return;`을 지우고 같은 동작 | ? | ? |
+| `if (ignore) return;` 지우고 같은 동작 | ? | ? |
 
-<details><summary>힌트</summary>
+**힌트**: 사라진 컴포넌트의 `setMedications`가 3초 뒤에 불리면? 날짜를 빨리 바꾸는 경우라면 늦게 온 옛 응답이 새 응답을 덮어요(원리 4).
 
-화면에서 사라진 컴포넌트의 `setMedications`가 3초 뒤에 불리면 무슨 일이 생길까요? React 19는 경고를 띄우지 않지만, "이미 없는 화면을 위해 일한다"는 건 같아요. 날짜를 빨리 바꾸는 경우라면 **늦게 온 옛날 응답이 새 응답을 덮는** 더 큰 문제가 돼요(원리 4).
+<details><summary>정답 보기</summary>
+
+눈에 보이는 차이는 없어요. React 19는 사라진 컴포넌트의 setState를 조용히 무시해요. 하지만 ignore가 없으면 "이미 없는 화면을 위해" 결과를 처리하고, `date`가 빠르게 바뀌는 경우에는 늦게 도착한 **옛 날짜 응답이 새 날짜 화면을 덮어쓰는** 경쟁 상태 버그가 생겨요. ignore는 그걸 막는 장치예요.
 </details>
 
 ## 자주 막히는 곳

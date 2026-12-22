@@ -379,56 +379,47 @@ export default defineConfig({
 - 되돌리기: `git switch main && git branch -D try-compiler` 또는 패키지 제거 후 `vite.config.ts` 원래대로.
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
 ### 과제 1. 무거운 계산을 useMemo로 (15분)
-**상황**: 실험실(`/lab/memo`)의 `slowSquare(n)`은 일부러 30ms 걸리는 계산이에요. 지금은 입력칸에 **글자를 칠 때마다** 다시 계산해서 입력이 끈적해요. 글자와 `n`은 상관없으니, `n`이 바뀔 때만 계산하게 하고 싶어요.
+**상황**: 실험실(`/lab/memo`)의 `slowSquare(n)`(30ms)이 글자를 칠 때마다 다시 돌아서 입력이 끈적해요. `n`이 바뀔 때만 계산하게 해요.
 
-> 더 깊이에서 React Compiler를 켰다면, 이 과제를 할 동안은 `vite.config.ts`에서 잠깐 꺼 주세요(컴파일러가 대신 해 줘서 차이가 안 보여요).
+> 더 깊이에서 React Compiler를 켰다면 이 과제 동안은 잠깐 꺼 주세요(컴파일러가 대신 해 줘서 차이가 안 보여요).
 
-**만들 것**
 | 한 것 | 고치기 전 | 고친 뒤 |
 |---|---|---|
-| 입력칸에 `abcdef` 빠르게 입력 | 끈적함, `slowSquare` 6번 실행 | 부드러움, 0번 |
-| `n + 1` 클릭 | 1번 실행 | 1번 실행 (`16`) |
+| 입력칸에 `abcdef` | 끈적, `slowSquare` 매 글자 실행 | 부드러움, 0번 |
+| `n + 1` 클릭 | 실행 | 실행 (`16`) |
 
-**순서**
-1. `slowSquare` 첫 줄에 `console.log('slowSquare 계산', n);`을 넣고, 고치기 전 표의 숫자를 직접 세어 봐요.
-2. `const squared = slowSquare(n);`을 `useMemo`로 감싸요.
-3. 다시 세어서 고친 뒤 표와 같은지 봐요.
+**순서**: `slowSquare` 첫 줄에 `console.log('slowSquare 계산', n);` → 세어 보기 → `useMemo`로 감싸기 → 다시 세기.
 
-<details><summary>힌트 1: useMemo 모양</summary>
+**힌트**
+- 모양: `useMemo(() => 계산, [의존 값])`. 통계 화면의 `rates`와 같아요.
+- 계산 안에서 읽는 바깥 값만 의존성에. `text`를 넣으면?
 
-`useMemo(() => 계산, [의존 값들])`. 통계 화면의 `rates` 계산(`useMemo(() => …, [from, today, …])`)이 같은 모양이에요. `import`에 `useMemo` 추가도 잊지 마세요.
+<details><summary>정답 보기</summary>
+
+```tsx
+import { memo, useCallback, useMemo, useState } from 'react';
+
+const squared = useMemo(() => slowSquare(n), [n]); // n이 바뀔 때만 다시 계산
+```
+`text`를 넣으면 글자마다 다시 계산해서 고치기 전과 같아져요. (개발 모드에선 `n + 1` 한 번에 로그가 2번 찍힐 수 있어요. StrictMode라 정상.)
 </details>
-<details><summary>힌트 2: 의존 값은?</summary>
 
-계산 안에서 읽는 바깥 값이 무엇인가요? 그것만 넣어요. `text`를 넣으면 어떻게 될지도 예측해 보세요.
-</details>
-
-**확인**: 표의 "고친 뒤" 칸대로 로그가 찍히면 성공. 개발 모드(StrictMode)에서는 처음 한 번 두 번씩 찍힐 수 있어요. 그건 정상이에요(모듈 ⑦).
+**확인**: 표의 "고친 뒤"대로 로그가 찍히면 성공.
 
 ### 과제 2. 약별 달성률 그래프 (40분)
-**상황**: 통계 화면은 지금 **날짜별** 달성률만 보여 줘요. "어떤 약을 자주 빼먹나"를 보려면 **약별** 달성률이 필요해요. 계산이 조금 복잡하니 먼저 순수 함수로 만들어 Node로 확인하고, 그다음 그래프를 그려요.
+**상황**: "어떤 약을 자주 빼먹나"를 보려고 **약별** 달성률 막대그래프를 추가해요. 계산을 먼저 순수 함수로 확인해요.
 
-**만들 것**: 계산 함수 `rateByMedication`
-| 기간 2027-01-11(월) ~ 01-13(수) | 먹어야 했던 횟수 (planned) | 먹은 횟수 (taken) | 달성률 (rate) |
+| 2027-01-11(월) ~ 01-13(수) | 먹어야 했던 (planned) | 먹은 (taken) | rate |
 |---|---|---|---|
-| 오메가3 (id 2, 매일 08:00) | 3 | 2 (12일은 놓침) | 67 |
-| 비타민D (id 3, 월·수·금 09:00) | 2 (월·수) | 2 | 100 |
+| 오메가3 (id 2, 매일 08:00) | 3 | 2 | 67 |
+| 비타민D (id 3, 월·수·금 09:00) | 2 | 2 | 100 |
 
-기간 밖(01-20)의 기록은 세지 않아요. 달성률은 반올림한 정수(`Math.round`)예요.
+기간 밖 기록은 세지 않고, rate는 `Math.round`한 정수예요.
 
-화면은 통계 화면 아래쪽에 이런 막대그래프:
-```text
-약별 달성률
-100% |        ████
- 67% |  ████  ████
-     +------------
-      오메가3 비타민D
-```
-
-**시작 코드**: `src/lab/tasks/12-task.ts` (위 표가 그대로 확인용 데이터예요)
+**시작 코드** `src/lab/tasks/12-task.ts` (위 표가 확인용 데이터)
 ```ts
 // 모듈 ⑫ 직접 해보기 과제 2: 약별 달성률 (순수 함수)
 import type { IntakeRecord, MedicationSchedule } from '@shared';
@@ -483,61 +474,113 @@ console.log(ok ? '✅ 통과' : '❌ 다름', actual);
 ```
 
 **순서**
-1. TODO 1: `planned`를 세요. 이때 결과 배열을 `planned`만 채워 돌려주면(`taken: 0, rate: 0`) 실행 결과에서 planned가 3, 2인지 먼저 볼 수 있어요.
-2. TODO 2: `taken`을 세요.
-3. TODO 3: `rate`를 계산해서 `node src/lab/tasks/12-task.ts`가 `✅ 통과`인지 봐요.
-4. 통과하면 함수와 `MedicationRate` 타입을 `src/domain/stats.ts`로 옮겨요(확인용 코드는 빼고).
-5. `src/components/MedicationRateChart.tsx`를 `AdherenceChart`를 본떠서 만들어요. x축은 약 이름, 막대는 `rate`.
-6. `StatsPage`에서 `useMedications()`로 약 이름을 가져와 `medicationId` → 이름으로 바꾼 데이터를 넘겨요.
+1. TODO 1 → 2 → 3 → `node src/lab/tasks/12-task.ts`가 `✅ 통과`
+2. 함수와 `MedicationRate`를 `src/domain/stats.ts`로(확인용 코드 빼고)
+3. `src/components/MedicationRateChart.tsx`를 `AdherenceChart` 본떠 만들기(x축 약 이름, 막대 `rate`)
+4. `StatsPage`에서 `useMedications()`로 이름을 붙여 넘기기
 
-<details><summary>힌트 1: planned 세기 (TODO 1)</summary>
+**힌트**
+- planned: `days`마다 `dosesOn(schedules, day)`의 각 dose → `Map`에서 `get(k) ?? 0` 하고 `+1`.
+- taken: 기록엔 약 id가 없어요. `schedules.find((s) => s.id === r.scheduleId)?.medicationId`. 날짜는 `r.scheduledAt.slice(0, 10)`을 `from`·`to`와 문자열 비교.
+- `TAKEN`만 세요. `SKIPPED`·`MISSED`는 planned에만 들어가요.
+- 이름 붙이기: `rates.map((r) => ({ ...r, name }))` + `<XAxis dataKey="name" />`. 렌더링마다 새 배열이니 `useMemo`가 필요한지 측정해 보고 정해요.
 
-```text
-counts = new Map<number, number>()
-days의 각 day:
-   dosesOn(schedules, day)의 각 dose:
-      counts[dose.medicationId] += 1   (없으면 0에서 시작)
+<details><summary>정답 보기</summary>
+
+```ts
+// TODO 1~3 자리
+const planned = new Map<number, number>();
+for (const day of days) {
+  for (const dose of dosesOn(schedules, day)) {
+    planned.set(dose.medicationId, (planned.get(dose.medicationId) ?? 0) + 1);
+  }
+}
+
+const taken = new Map<number, number>();
+for (const r of intakes) {
+  const day = r.scheduledAt.slice(0, 10);
+  if (r.status !== 'TAKEN' || day < from || day > to) continue;
+  const medicationId = schedules.find((s) => s.id === r.scheduleId)?.medicationId;
+  if (medicationId === undefined) continue; // 지워진 스케줄
+  taken.set(medicationId, (taken.get(medicationId) ?? 0) + 1);
+}
+
+// planned에 있는 약만 → 0으로 나눌 일이 없음
+return [...planned].map(([medicationId, p]) => {
+  const t = taken.get(medicationId) ?? 0;
+  return { medicationId, planned: p, taken: t, rate: Math.round((t / p) * 100) };
+});
 ```
-`Map`은 `get(k) ?? 0`으로 읽고 `set(k, 값)`으로 써요.
-</details>
-<details><summary>힌트 2: taken 세기 (TODO 2)</summary>
+```tsx
+// src/components/MedicationRateChart.tsx
+import { memo } from 'react';
+import { Bar, BarChart, CartesianGrid, ResponsiveContainer, Tooltip, XAxis, YAxis } from 'recharts';
+import type { MedicationRate } from '../domain/stats.ts';
 
-기록에는 약 id가 없고 `scheduleId`만 있어요. `schedules.find((s) => s.id === 기록.scheduleId)?.medicationId`로 약 id를 찾아요. 날짜는 `기록.scheduledAt.slice(0, 10)`이 `from` 이상 `to` 이하인지 문자열로 비교(모듈 ⑤ 힌트와 같은 원리).
-</details>
-<details><summary>힌트 3: 기록 상태가 여러 가지인데?</summary>
+export type NamedRate = MedicationRate & { name: string };
 
-`status === 'TAKEN'`인 것만 세요. `SKIPPED`·`MISSED`는 planned에는 들어가지만 taken에는 안 들어가요.
-</details>
-<details><summary>힌트 4: 그래프에 약 이름 넣기</summary>
+export const MedicationRateChart = memo(function MedicationRateChart({ data }: { data: NamedRate[] }) {
+  return (
+    <ResponsiveContainer width="100%" height={240}>
+      <BarChart data={data}>
+        <CartesianGrid strokeDasharray="3 3" vertical={false} />
+        <XAxis dataKey="name" />
+        <YAxis domain={[0, 100]} unit="%" width={48} />
+        <Tooltip formatter={(v) => [`${String(v)}%`, '달성률']} />
+        <Bar dataKey="rate" fill="#3498db" />
+      </BarChart>
+    </ResponsiveContainer>
+  );
+});
+```
+```tsx
+// StatsPage: rates 계산 아래 (early return보다 위)
+const meds = useMedications();
+const medRates = useMemo(() => {
+  if (!schedules.data || !intakes.data || !meds.data) return [];
+  return rateByMedication(from, today, schedules.data, intakes.data).map((r) => ({
+    ...r,
+    name: meds.data.find((m) => m.id === r.medicationId)?.name ?? '(삭제된 약)',
+  }));
+}, [from, today, schedules.data, intakes.data, meds.data]);
 
-`rates.map((r) => ({ ...r, name: 이름 }))`처럼 새 배열을 만들고 `<XAxis dataKey="name" />`. 이 변환도 렌더링마다 새 배열이 되니, 과제 1처럼 `useMemo`가 필요한지 `console.log`로 측정해 보고 정해요(원리 2 "먼저 측정").
+// JSX: <AdherenceChart …/> 아래
+<h2>약별 달성률</h2>
+<MedicationRateChart data={medRates} />
+```
 </details>
 
-**확인**
-1. Node 실행 결과가 `✅ 통과`.
-2. 통계 화면에 약마다 막대가 나오고, `주간`↔`월간`을 바꾸면 막대 높이가 바뀌면 성공.
+**확인**: Node 결과 `✅ 통과`, 통계 화면에 약마다 막대가 나오고 `주간`↔`월간`에 따라 높이가 바뀌면 성공.
 
 ### 과제 3 (선택). 기간 탭을 주소로 (15분)
-**상황**: 지금 `주간`/`월간`은 `useState`라서 `월간`을 보다 새로고침하면 `주간`으로 돌아가요. 모듈 ⑪ 원리 5처럼 **보는 방식**은 주소에 두면 새로고침·공유해도 유지돼요.
+**상황**: `월간`을 보다 새로고침하면 `주간`으로 돌아가요. 보는 방식은 주소에 두면 유지돼요(모듈 ⑪ 원리 5).
 
-**만들 것**
-| 주소 | 선택된 탭 |
+| 주소 | 탭 |
 |---|---|
 | `/stats` | 주간 |
-| `/stats?period=month` | 월간 |
-| `/stats?period=year` | 주간 (잘못된 값은 기본값) |
+| `?period=month` | 월간 |
+| `?period=year` | 주간 (잘못된 값) |
 
-**순서**
-1. `useState<Period>('week')`를 지우고 `useSearchParams()`로 `period`를 읽어요.
-2. 읽은 값이 `'week'` 또는 `'month'`가 아니면 `'week'`로.
-3. 탭을 누르면 `setSearchParams({ period: p })`.
+**순서**: `useState<Period>('week')` 지우기 → `useSearchParams()`로 읽기 → 잘못된 값이면 `'week'` → 탭 클릭은 `setSearchParams({ period: p })`.
 
-<details><summary>힌트: 잘못된 값 거르기</summary>
+**힌트**: `raw === 'month' ? 'month' : 'week'`도 되고 `raw in PERIODS`로 검사해도 돼요. 기간이 하나 늘면 어느 쪽이 덜 고쳐도 될까요?
 
-`raw === 'month' ? 'month' : 'week'`처럼 쓸 수도 있고, `raw in PERIODS`로 검사할 수도 있어요. 둘 중 어느 쪽이 기간이 하나 더 늘었을 때 덜 고쳐도 될까요?
+<details><summary>정답 보기</summary>
+
+```tsx
+import { useSearchParams } from 'react-router';
+
+const [searchParams, setSearchParams] = useSearchParams();
+const raw = searchParams.get('period');
+const period: Period = raw === 'month' ? 'month' : 'week';
+
+// 탭 버튼
+onClick={() => setSearchParams({ period: p })}
+```
+기간이 늘어날 수 있다면 `PERIODS`에 있는지로 검사하는 쪽이 `PERIODS`만 고치면 돼서 좋아요.
 </details>
 
-**확인**: 표의 세 주소를 주소창에 쳐서 탭이 맞으면 성공.
+**확인**: 세 주소의 탭이 표와 같으면 성공.
 
 ## 자주 막히는 곳
 - **차트가 안 보임(높이 0)** → `ResponsiveContainer`에 `height`를 숫자로 주거나, 부모에 높이를 줘요.

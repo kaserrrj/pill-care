@@ -527,45 +527,47 @@ TZ=America/New_York node src/lab/11-dates.ts
 - MSYS2 터미널에서 `TZ=...`가 안 먹으면 PowerShell에서 `$env:TZ="America/New_York"; node src/lab/11-dates.ts`로 해 보세요.
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
 ### 과제 1. "오늘" 버튼 (15분)
-**상황**: 달력에서 ◀ ▶로 몇 달 넘기다 보면 이번 달로 돌아오기 번거로워요. 다른 달을 보고 있을 때만 `오늘` 버튼이 나타나서, 누르면 이번 달로 돌아오게 하고 싶어요.
+**상황**: 다른 달을 보고 있을 때만 `오늘` 버튼이 보이고, 누르면 이번 달로 돌아와요.
 
-**만들 것**: `CalendarPage` 제목 옆 버튼 (오늘이 2027-01-12라고 할 때)
+오늘이 2027-01-12일 때:
+
 | 주소 | 버튼 | 누르면 |
 |---|---|---|
 | `/calendar` | 안 보임 | |
-| `/calendar?month=2027-01` | 안 보임 (이번 달) | |
-| `/calendar?month=2026-11` | `오늘` | 주소가 `?month=2027-01`이 되고 이번 달 달력 |
+| `?month=2027-01` | 안 보임 | |
+| `?month=2026-11` | `오늘` | `?month=2027-01` |
 
-**순서**
-1. "지금 보는 달이 이번 달인가"를 `month`와 `today`로 계산해요.
-2. 아니면 `▶` 버튼 뒤에 `오늘` 버튼을 그려요.
-3. 누르면 `setSearchParams`로 주소를 바꿔요.
+**순서**: "이번 달인가"를 `month`와 `today`로 계산 → 아니면 `▶` 뒤에 버튼 → 누르면 `setSearchParams`.
 
-<details><summary>힌트 1: 이번 달 문자열</summary>
+**힌트**
+- `today.slice(0, 7)`은 `'2027-01'`. 바로 위 `month` 계산에도 같은 식이 있어요.
+- state 없이 **주소만** 바꾸면 화면이 따라와요(원리 5). `move` 함수 참고.
 
-`today`는 `'2027-01-12'`, `month`는 `'2027-01'` 모양이에요. `today.slice(0, 7)`은? 바로 위 줄 `const month = … ?? today.slice(0, 7)`에도 같은 식이 있어요.
+<details><summary>정답 보기</summary>
+
+```tsx
+const isThisMonth = month === today.slice(0, 7);
+
+// <h1> 안, ▶ 버튼 뒤
+{!isThisMonth && <button onClick={() => setSearchParams({ month: today.slice(0, 7) })}>오늘</button>}
+```
 </details>
-<details><summary>힌트 2: 주소 바꾸기</summary>
 
-`move` 함수가 `setSearchParams({ month: … })`를 어떻게 부르는지 보세요. state를 만들지 않고 **주소만** 바꾸면 화면이 따라와요(원리 5).
-</details>
+**확인**: 표대로 되고, `오늘`을 누른 뒤 뒤로 가기를 하면 2026-11로 돌아가면 성공(주소라서 방문 기록이 남아요).
 
-**확인**: 표의 세 줄이 맞고, `오늘`을 누른 뒤 브라우저 뒤로 가기를 하면 다시 2026-11로 돌아가면 성공(주소에 담았으니 방문 기록이 남아요).
+### 과제 2. 전날·다음 날 링크 (30분)
+**상황**: 날짜 상세 화면에 `‹ 전날` `다음 날 ›` 링크를 둬요. 월말·윤년에서 틀리기 쉬우니 계산을 먼저 순수 함수로 확인해요.
 
-### 과제 2. 날짜 상세에서 전날·다음 날 (30분)
-**상황**: 날짜 상세 화면(`/calendar/2027-01-12`)에서 다음 날을 보려면 달력으로 돌아가 다시 눌러야 해요. 상세 화면 안에 `‹ 전날` `다음 날 ›` 링크가 있으면 편하겠죠. 월말·연말·윤년에서 틀리기 쉬우니 **계산을 먼저 순수 함수로** 만들고 확인해요.
-
-**만들 것**
-| 지금 주소 | `‹ 전날` 링크 | `다음 날 ›` 링크 |
+| 지금 주소 | 전날 | 다음 날 |
 |---|---|---|
-| `/calendar/2027-01-01` | `/calendar/2026-12-31` | `/calendar/2027-01-02` |
-| `/calendar/2027-02-28` | `/calendar/2027-02-27` | `/calendar/2027-03-01` |
-| `/calendar/2028-02-28` | `/calendar/2028-02-27` | `/calendar/2028-02-29` (윤년) |
+| `/calendar/2027-01-01` | `2026-12-31` | `2027-01-02` |
+| `/calendar/2027-02-28` | `2027-02-27` | `2027-03-01` |
+| `/calendar/2028-02-28` | `2028-02-27` | `2028-02-29` (윤년) |
 
-**시작 코드**: `src/lab/tasks/11-task.ts`
+**시작 코드** `src/lab/tasks/11-task.ts`
 ```ts
 // 모듈 ⑪ 직접 해보기 과제 2: 전날·다음 날 계산 (순수 함수)
 // import { addDays, subDays } from 'date-fns';   ← 필요하면 주석을 풀어요
@@ -590,50 +592,76 @@ for (const [input, prev, next] of cases) {
 ```
 
 **순서**
-1. 위쪽 `import` 두 줄의 주석을 풀어요.
-2. `neighborDates`를 채우고 `node src/lab/tasks/11-task.ts`로 세 줄이 전부 ✅인지 봐요.
-3. 통과하면 함수만 `src/domain/date.ts`로 옮겨요(확인용 코드는 빼고).
-4. `DayDetailPage`의 `← 달력` 링크 옆에 두 링크를 `<Link to={`/calendar/${…}`}>`로 만들어요.
-5. 링크를 눌러 날짜가 바뀌는지, 화면 내용(그날의 약)도 바뀌는지 봐요.
+1. 위 `import` 두 줄 주석 풀기
+2. `neighborDates` 완성 → `node src/lab/tasks/11-task.ts` 세 줄 ✅
+3. 함수만 `src/domain/date.ts`로
+4. `DayDetailPage`의 `← 달력` 옆에 두 `<Link>`
 
-<details><summary>힌트 1: 문자열 ↔ Date</summary>
+**힌트**
+- `fromDateString` → 그날 0시 `Date`, 끝나면 `toDateString`으로 다시 문자열(원리 2). `new Date('2027-01-01')`은 UTC로 해석돼요.
+- `subDays(날짜, 1)`, `addDays(날짜, 1)`. 월말·윤년은 date-fns가 처리해요.
 
-`fromDateString('2027-01-01')` → 그날 0시의 `Date`(이 모듈 원리 2). 계산이 끝나면 `toDateString(…)`으로 다시 `'YYYY-MM-DD'`. 왜 `new Date('2027-01-01')`를 쓰면 안 되는지 기억나나요? (UTC로 해석돼요.)
+<details><summary>정답 보기</summary>
+
+```ts
+import { addDays, subDays } from 'date-fns';
+
+export function neighborDates(date: string): { prev: string; next: string } {
+  const d = fromDateString(date);
+  return { prev: toDateString(subDays(d, 1)), next: toDateString(addDays(d, 1)) };
+}
+```
+```tsx
+// DayDetailPage: statusByKey 계산 아래
+const { prev, next } = neighborDates(date);
+
+// JSX
+<Link to={`/calendar?month=${date.slice(0, 7)}`}>← 달력</Link> <Link to={`/calendar/${prev}`}>‹ 전날</Link>{' '}
+<Link to={`/calendar/${next}`}>다음 날 ›</Link>
+```
 </details>
-<details><summary>힌트 2: 하루 빼고 더하기</summary>
 
-date-fns의 `subDays(날짜, 1)`, `addDays(날짜, 1)`. 월말·윤년은 date-fns가 알아서 처리해요. 직접 `getDate() + 1` 같은 계산을 하지 않는 게 핵심이에요.
-</details>
-<details><summary>힌트 3: 링크를 눌렀는데 화면이 그대로라면?</summary>
+**확인**: 세 줄 ✅, 2027-01-01 상세에서 `‹ 전날` → 주소 `2026-12-31`, 제목 `12월 31일 (목)`이면 성공.
 
-주소의 `:date`가 바뀌면 `useParams()` 값이 바뀌고, `useIntakes(date, date)`의 쿼리 키도 바뀌어서 새로 불러와요. 안 바뀐다면 `to`에 넣은 값이 맞는지 주소창을 확인해요.
-</details>
+### 과제 3 (선택). 월요일 시작 달력 (20분)
 
-**확인**: 2단계 세 줄이 ✅, 화면에서 2027-01-01 상세 → `‹ 전날` → 주소가 `2026-12-31`이고 제목이 `12월 31일 (목)`이면 성공.
-
-### 과제 3 (선택). 월요일부터 시작하는 달력 (20분)
-**상황**: 회사 달력처럼 월요일이 첫 칸인 달력을 좋아하는 사람도 있어요.
-
-**만들 것**
-| | 첫 칸 요일 제목 | 2027년 1월 첫 줄 |
+| | 첫 칸 | 2027년 1월 첫 줄 |
 |---|---|---|
 | 지금 | `일` | 12/27(일) ~ 1/2(토) |
 | 바꾼 뒤 | `월` | 12/28(월) ~ 1/3(일) |
 
-**순서**
-1. `monthGrid`의 `startOfWeek`, `endOfWeek`에 옵션 `{ weekStartsOn: 1 }`을 넘겨요.
-2. `WEEKDAYS` 배열 순서도 맞춰요.
-3. (더 해 보기) `monthGrid(month, weekStartsOn)`처럼 매개변수로 받고, 화면에 고르는 칸을 둬요. 이 선택은 state? 주소? 어디에 둘지 원리 5의 표로 정해 보세요.
+**순서**: `monthGrid`의 `startOfWeek`·`endOfWeek`에 `{ weekStartsOn: 1 }` → `WEEKDAYS` 순서 맞추기.
 
-<details><summary>힌트</summary>
+**힌트**: 둘 **다** 바꿔야 해요. 하나만 바꾸면 한 주가 6일이나 8일이 돼요.
 
-`startOfWeek`와 `endOfWeek` **둘 다** 바꿔야 해요. 하나만 바꾸면 한 주가 6일이나 8일이 돼요.
+<details><summary>정답 보기</summary>
+
+```ts
+// 매개변수로 받으면 화면에서 고를 수도 있어요 (기본은 일요일 시작)
+export function monthGrid(month: string, weekStartsOn: 0 | 1 = 0): string[][] {
+  const first = fromDateString(`${month}-01`);
+  const days = eachDayOfInterval({
+    start: startOfWeek(startOfMonth(first), { weekStartsOn }),
+    end: endOfWeek(endOfMonth(first), { weekStartsOn }),
+  }).map(toDateString);
+  // …자르는 부분 그대로…
+}
+```
+```tsx
+const WEEKDAYS = ['월', '화', '수', '목', '금', '토', '일'];
+const weeks = monthGrid(month, 1);
+```
 </details>
 
-**확인**: 첫 줄이 표와 같고, 모든 줄이 7칸이면 성공.
+**확인**: 첫 줄이 표와 같고 모든 줄이 7칸이면 성공.
 
-### 생각해 보기 (선택, 기록에 적기)
-해외여행 중에 약을 먹으면, 그 기록은 한국 달력의 어느 날에 찍혀야 할까요? `scheduledAt`의 시간대를 어떻게 정할지는 6단계 백엔드에서 결정해요. 지금 떠오르는 방법을 적어 두세요.
+### 생각해 보기 (선택)
+해외여행 중에 먹은 약은 한국 달력의 어느 날에 찍혀야 할까요? 지금 떠오르는 방법을 적어 두세요. 6단계에서 정해요.
+
+<details><summary>정답 예시</summary>
+
+흔한 방법 두 가지: ① 기록에 시각을 **오프셋 포함**(`2027-01-12T08:00:00+09:00`)으로 저장하고, 달력은 사용자의 "기준 시간대"(예: Asia/Seoul)로 날짜를 계산. ② 스케줄은 "현지 08:00"처럼 벽시계 시각으로 두고, 기록에 그때의 시간대를 함께 저장. 어느 쪽이든 **저장은 정확한 시각, 화면은 정한 시간대로 변환**이 원칙이에요.
+</details>
 
 ## 자주 막히는 곳
 - **달력이 하루씩 밀려 보임** → `new Date('YYYY-MM-DD')`(UTC 자정)를 썼어요. `fromDateString`(로컬 자정)으로.

@@ -473,46 +473,69 @@ Fresh 3 | Fetching 0 | Paused 0 | Stale 0 | Inactive 0
 브라우저 개발자 도구 Network 탭은 가짜 서버라 비어 있어요. 6단계에서 진짜 API로 바꾸면 거기 요청이 보여요.
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
 ### 과제 1. 메뉴에 약 개수 (15분)
-**상황**: 메뉴만 봐도 약이 몇 개 등록됐는지 알고 싶어요. 약 목록은 이미 `useMedications()`로 받아 오고 있으니, 메뉴에서도 같은 훅을 부르면 돼요.
+**상황**: 메뉴에 `내 약 (4)`처럼 개수를 보여 줘요. 목록 화면처럼 `Layout`에서도 `useMedications()`를 불러요.
 
-**만들 것**: `Layout`의 메뉴
-| 상황 | 메뉴 글자 |
+| 상황 | 메뉴 |
 |---|---|
 | 불러오는 중 | `내 약` |
 | 샘플 4개 | `내 약 (4)` |
-| 약 하나 등록 후 목록으로 돌아옴 | `내 약 (5)` (새로고침 없이) |
+| 약 하나 등록 후 | `내 약 (5)` (새로고침 없이) |
 
-**순서**
-1. `Layout`에서 `const meds = useMedications();`
-2. `MENU.map` 안에서 `m.to === '/medications'`일 때만 라벨 뒤에 개수를 붙여요.
-3. 약을 하나 등록해 보고 숫자가 바뀌는지 봐요.
+**순서**: `Layout`에서 `const meds = useMedications();` → `MENU.map` 안에서 `/medications`일 때만 개수 붙이기 → 하나 등록해 보기.
 
-<details><summary>힌트 1: 불러오는 중에는?</summary>
+**힌트**
+- 처음엔 `meds.data`가 `undefined`. 있을 때만 붙여요(모듈 ① 과제 1의 `&&`).
+- 등록이 성공하면 `['medications']`를 무효화하죠. 그 key를 보는 **모든 곳**이 새로 받아요(원리 5).
 
-`meds.data`는 처음에 `undefined`예요. ``meds.data && ` (${meds.data.length})` ``처럼 있을 때만 붙여요. 모듈 ① 과제 1과 같은 모양이에요.
+<details><summary>정답 보기</summary>
+
+```tsx
+import { useMedications } from '../api/queries.ts';
+
+export function Layout() {
+  const meds = useMedications(); // 목록 화면과 같은 queryKey → 같은 캐시
+  return (
+    <>
+      <nav className="nav">
+        {MENU.map((m) => (
+          <NavLink key={m.to} to={m.to} end={m.to === '/'}>
+            {m.label}
+            {m.to === '/medications' && meds.data && ` (${meds.data.length})`}
+          </NavLink>
+        ))}
+      </nav>
+      <main>
+        <Outlet />
+      </main>
+    </>
+  );
+}
+```
 </details>
-<details><summary>힌트 2: 등록하면 왜 저절로 바뀌나?</summary>
 
-`useCreateMedication`의 `onSuccess`에서 `['medications']` 쿼리를 무효화(invalidate)하죠. 그 키를 보고 있는 **모든** 곳(목록 화면 + 메뉴)이 새로 받아 와요(원리 5).
+**확인**: 표의 세 줄이 맞으면 성공.
+
+**생각해 보기**: 약 목록 화면에서는 `Layout`과 `MedicationsPage`가 둘 다 `useMedications()`를 불러요. 요청은 몇 번 나갈까요? (Devtools의 observers 숫자도 봐요.)
+
+<details><summary>정답 보기</summary>
+
+한 번이에요. 같은 queryKey를 보는 컴포넌트가 둘(observers 2)이어도 캐시는 하나라서, 동시에 요청이 필요하면 하나로 합쳐요. 모듈 ⑦의 `useEffect` 방식이었다면 컴포넌트마다 따로 두 번 불렀을 거예요.
 </details>
 
-**확인**: 표의 세 줄이 맞으면 성공. 더 해 보기: React Query Devtools에서 `["medications"]` 쿼리의 observers 숫자를 봐요. 약 목록 화면에 있을 때 2, 다른 화면에선 1이에요. 요청은 몇 번 나갔을까요? (콘솔의 가짜 서버 로그로 세어 보세요.)
+### 과제 2. 주소로 약 하나 강조 (30분)
+**상황**: `/medications?highlight=2`로 들어오면 그 약만 **굵게**. 주소에 담으니 새로고침·공유해도 같아요.
 
-### 과제 2. 주소로 약 하나 강조하기 (30분)
-**상황**: 오늘 화면에서 약 이름을 누르면 약 목록으로 가서 **그 약만 굵게** 보이게 하고 싶어요. "어느 약을 강조할지"는 주소의 검색 파라미터 `?highlight=2`(약 id)에 담아요. 주소에 있으니 새로고침하거나 링크를 공유해도 같은 화면이에요.
-
-**만들 것**
-| 주소 | 약 목록 화면 |
+| 주소 | 화면 |
 |---|---|
-| `/medications` | 전부 보통 글씨 |
-| `/medications?highlight=2` | 오메가3만 **굵게** |
-| `/medications?highlight=abc` | 전부 보통 (잘못된 값은 무시) |
-| `/medications?highlight=-1` | 전부 보통 |
+| `/medications` | 전부 보통 |
+| `?highlight=2` | 오메가3만 굵게 |
+| `?highlight=abc` | 전부 보통 |
+| `?highlight=-1` | 전부 보통 |
 
-**시작 코드**: 먼저 주소 글자 → 약 id 변환을 순수 함수로 만들어요. `src/lab/tasks/10-task.ts`
+**시작 코드** 먼저 글자 → id 변환을 순수 함수로. `src/lab/tasks/10-task.ts`
 ```ts
 // 모듈 ⑩ 직접 해보기 과제 2: 주소의 ?highlight= 값을 약 id로 바꾸기 (순수 함수)
 export function parseHighlight(raw: string | null): number | null {
@@ -537,49 +560,79 @@ for (const [input, expected] of cases) {
 ```
 
 **순서**
-1. `parseHighlight`를 채우고 `node src/lab/tasks/10-task.ts`로 네 줄이 전부 ✅인지 봐요(지금은 ❌가 섞여 나와요).
-2. 통과하면 **함수만** `src/domain/highlight.ts`로 옮겨요(아래 확인용 코드는 옮기지 않아요. 옮기면 화면을 열 때마다 콘솔에 찍혀요).
-3. `MedicationsPage`에서 `useSearchParams()`로 `highlight` 값을 읽고 `parseHighlight`에 넣어요.
-4. 목록의 `<li>`에서 `m.id`가 그 값과 같으면 굵게.
-5. 주소창에 표의 네 주소를 직접 쳐 봐요.
-6. (더 해 보기) 오늘 화면 목록의 약 이름을 `<Link to={`/medications?highlight=${…}`}>`로 감싸요.
+1. `parseHighlight` 완성 → `node src/lab/tasks/10-task.ts` 네 줄 ✅
+2. **함수만** `src/domain/highlight.ts`로 옮기기(확인용 코드는 빼요. 옮기면 화면 열 때마다 콘솔에 찍혀요)
+3. `MedicationsPage`에서 `useSearchParams()`로 읽어서 `parseHighlight`에
+4. `m.id`가 같으면 굵게
+5. (더 해 보기) 오늘 화면의 약 이름을 `<Link to={`/medications?highlight=${…}`}>`로
 
-<details><summary>힌트 1: 문자열 → 숫자</summary>
+**힌트**
+- `Number('abc')`는 `NaN`. `NaN`은 `===`로 못 비교해서 `Number.isNaN(x)`.
+- `const [searchParams] = useSearchParams(); searchParams.get('highlight')` → `string | null`.
 
-`Number('2')`는 `2`, `Number('abc')`는 `NaN`이에요. `NaN`은 `=== NaN`으로 검사할 수 없어서 `Number.isNaN(x)`를 써요.
+<details><summary>정답 보기</summary>
+
+```ts
+// src/domain/highlight.ts
+export function parseHighlight(raw: string | null): number | null {
+  if (raw === null) return null;
+  const id = Number(raw);
+  if (Number.isNaN(id) || id <= 0) return null;
+  return id;
+}
+```
+```tsx
+// MedicationsPage
+import { Link, useLocation, useSearchParams } from 'react-router';
+import { parseHighlight } from '../domain/highlight.ts';
+
+export function MedicationsPage() {
+  const [searchParams] = useSearchParams();
+  const highlightId = parseHighlight(searchParams.get('highlight'));
+  // …
+  <li key={m.id} style={{ fontWeight: m.id === highlightId ? 'bold' : undefined }}>
+```
 </details>
-<details><summary>힌트 2: useSearchParams 모양</summary>
 
-`const [searchParams] = useSearchParams();` 다음 `searchParams.get('highlight')`. 결과는 `string | null`이라 `parseHighlight`의 인자 타입과 딱 맞아요.
-</details>
-<details><summary>힌트 3: 굵게</summary>
+**확인**: 네 줄 ✅, 화면이 표대로면 성공.
 
-`<li style={{ fontWeight: m.id === highlightId ? 'bold' : undefined }}>` 또는 `className`을 조건부로.
-</details>
+### 과제 3. 등록 화면 취소 버튼 (15분)
+**상황**: 등록 화면에서 `취소`를 누르면 **이전 화면**으로 돌아가요.
 
-**확인**: 1단계 네 줄이 ✅, 화면은 표의 네 줄대로면 성공.
-
-### 과제 3. 등록 화면의 취소 버튼 (15분)
-**상황**: 약 등록 화면에 들어왔다가 그냥 나가고 싶을 때 메뉴를 찾지 않고 `취소`로 **이전 화면**에 돌아가고 싶어요.
-
-**만들 것**
 | 한 것 | 결과 |
 |---|---|
 | 약 목록 → `+ 약 등록` → `취소` | 약 목록으로 돌아감 |
-| `취소` 누름 | 등록 요청이 **안 나감** (콘솔에 가짜 서버 로그 없음) |
+| 이름을 입력하고 `취소` | 등록 **안 됨** (목록 개수 그대로) |
 
-**순서**
-1. `MedicationForm`에 선택 props `onCancel?: () => void`를 추가해요.
-2. `onCancel`이 있을 때만 `등록` 버튼 옆에 `취소` 버튼을 그려요.
-3. `NewMedicationPage`에서 `onCancel={() => navigate(-1)}`을 넘겨요.
+**순서**: `MedicationForm`에 선택 props `onCancel?: () => void` → 있을 때만 `취소` 버튼 → `NewMedicationPage`에서 `onCancel={() => navigate(-1)}`.
 
-<details><summary>힌트 1: navigate(-1)</summary>
+**힌트**
+- `navigate(-1)` = 브라우저 뒤로 가기.
+- 폼 안 `<button>`은 `type`을 안 적으면 **submit**이에요(모듈 ④). 취소는 `type="button"`.
 
-브라우저의 뒤로 가기 버튼과 같아요. `navigate('/medications')`로 정해진 곳에 가는 것과 뭐가 다를까요? (다른 화면에서 들어왔다면?)
-</details>
-<details><summary>힌트 2: 취소했는데 등록이 된다면</summary>
+<details><summary>정답 보기</summary>
 
-`<form>` 안의 `<button>`은 `type`을 안 적으면 **submit**이에요(모듈 ④ 자주 막히는 곳). 취소 버튼에는 `type="button"`.
+```tsx
+// MedicationForm
+interface MedicationFormProps {
+  onSubmit: (input: CreateMedicationInput) => void;
+  onCancel?: () => void;
+}
+
+export function MedicationForm({ onSubmit, onCancel }: MedicationFormProps) {
+  // …
+  <button type="submit">등록</button>
+  {onCancel && (
+    <button type="button" onClick={onCancel}>
+      취소
+    </button>
+  )}
+```
+```tsx
+// NewMedicationPage
+<MedicationForm onSubmit={…그대로…} onCancel={() => navigate(-1)} />
+```
+`navigate('/medications')`는 늘 목록으로 가지만, `-1`은 들어오기 **직전 화면**으로 가요.
 </details>
 
 **확인**: 표의 두 줄이 맞으면 성공.

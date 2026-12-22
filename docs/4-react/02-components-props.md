@@ -336,9 +336,9 @@ warning react(immutability): This value cannot be modified
 `main.tsx`에서 `<StrictMode>`를 잠깐 빼고 새로고침하면 1, 2, 3으로 나와요. **버그가 사라진 게 아니라 숨은 것**이에요(다시 넣어 두세요).
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
-시작 코드: `src/lab/tasks/02-task.tsx`. `App.tsx`에서 `Task02`를 보여 주세요.
+**시작 코드** `src/lab/tasks/02-task.tsx` (`App.tsx`에서 `Task02`를 보여 주세요)
 ```tsx
 // 모듈 ② 직접 해보기
 import { Card } from '../../components/Card.tsx';
@@ -374,34 +374,30 @@ export function Task02() {
 ```
 
 ### 과제 1. 시각이 없으면 "필요할 때" (10분)
-**상황**: 두통약처럼 정해진 시각 없이 필요할 때 먹는 약은 `times`가 빈 배열이에요. 지금은 빈칸으로 보여서 이상해요.
+**상황**: 두통약처럼 시각이 없는 약(`times`가 `[]`)은 빈칸 대신 `필요할 때`로 보여요.
 
-**만들 것**: `TimesText`
 | `times` | 화면 |
 |---|---|
 | `['08:00', '20:00']` | `08:00, 20:00` |
-| `['09:00']` | `09:00` |
 | `[]` | `필요할 때` |
 
-**순서**
-1. `times.join(', ')`의 결과가 빈 배열일 때 무엇인지 먼저 콘솔로 찍어 봐요.
-2. 그 값이면 `'필요할 때'`가 되도록 `text` 계산을 고쳐요.
+**힌트**
+- `[].join(', ')`의 결과는 `''`이고, `''`는 거짓 같은 값이에요.
+- `??`는 `null`/`undefined`일 때만, `||`는 거짓 같은 값이면 오른쪽을 써요(2단계 ②).
 
-<details><summary>힌트 1: 빈 배열을 join 하면</summary>
+<details><summary>정답 보기</summary>
 
-`[].join(', ')`는 `''`(빈 문자열)이에요. 빈 문자열은 **거짓 같은 값**(falsy)이에요.
+```tsx
+const text = times.join(', ') || '필요할 때';
+```
+`??`를 쓰면 `''`는 null이 아니라서 그대로 빈칸이 나와요.
 </details>
-<details><summary>힌트 2: || 와 ?? 중 무엇?</summary>
 
-`??`는 왼쪽이 `null`/`undefined`일 때만 오른쪽을 써요. `||`는 왼쪽이 **거짓 같은 값**(빈 문자열 포함)이면 오른쪽을 써요. 2단계 ②의 표를 다시 보세요.
-</details>
+**확인**: 두통약 카드에 `필요할 때`가 보이면 성공.
 
-**확인**: 두 번째 카드(두통약)에 `필요할 때`가 보이면 성공.
+### 과제 2. 복용 개수 컴포넌트 (15분)
+**상황**: "몇 개 중 몇 개 먹었나"를 보여 주는 작은 컴포넌트를 만들어요.
 
-### 과제 2. 복용 개수 컴포넌트 만들기 (15분)
-**상황**: 오늘 화면 위쪽에 "몇 개 중 몇 개 먹었나"를 보여 줄 작은 컴포넌트가 필요해요(모듈 ⑨에서 실제로 써요).
-
-**만들 것**: `<DoseCount taken={…} total={…} />`
 | props | 화면 |
 |---|---|
 | `taken={0} total={3}` | `0 / 3 복용` |
@@ -409,32 +405,73 @@ export function Task02() {
 | `taken={3} total={3}` | `3 / 3 복용 ✅` |
 
 **순서**
-1. `interface DoseCountProps`를 만들어 `taken`, `total`(둘 다 number)을 적어요.
-2. `function DoseCount(...)`의 인자 자리에서 구조 분해로 받아요(따라치기 `MealBadge` 모양).
-3. 글자를 만들고, 다 먹었을 때만 ` ✅`를 붙여요.
-4. `Task02`에서 `<DoseCount />` 한 줄을 표의 세 경우로 바꿔요.
+1. `interface DoseCountProps`에 `taken`, `total`(number)
+2. 인자 자리에서 구조 분해로 받기
+3. 다 먹었을 때만 ` ✅`
+4. `Task02`에서 표의 세 경우로 쓰기
 
-<details><summary>힌트 1: props 타입 붙이는 자리</summary>
+**힌트**
+- 타입 자리: `function MedicationCard({ medication }: MedicationCardProps)`처럼 중괄호 뒤에 `: 타입`.
+- ✅는 모듈 ①의 `&&`로. 조건은 `taken === total`.
 
-`function MedicationCard({ medication, ... }: MedicationCardProps)` — 중괄호(구조 분해) 뒤에 `: 타입`이에요.
+<details><summary>정답 보기</summary>
+
+```tsx
+interface DoseCountProps {
+  taken: number;
+  total: number;
+}
+
+function DoseCount({ taken, total }: DoseCountProps) {
+  return (
+    <p>
+      {taken} / {total} 복용{taken === total && ' ✅'}
+    </p>
+  );
+}
+
+// Task02 안
+<DoseCount taken={0} total={3} />
+<DoseCount taken={1} total={3} />
+<DoseCount taken={3} total={3} />
+```
 </details>
-<details><summary>힌트 2: ✅만 조건부로</summary>
 
-과제 1(모듈 ①)의 `&&`를 `<p>` 안쪽, 글자 뒤에 써요. 조건은 `taken === total`.
-</details>
-
-**확인**: 화면에 세 줄이 표와 똑같이 나오고, `<DoseCount />`처럼 props를 빼먹으면 VS Code에 빨간 줄이 생기면 성공(props 타입이 "계약서" 역할을 한다는 뜻).
+**확인**: 세 줄이 표와 같고, `<DoseCount />`처럼 props를 빼면 VS Code에 빨간 줄이 생기면 성공.
 
 ### 과제 3 (선택). 경고 카드 (10분)
-`Card`에 선택 props `tone?: 'normal' | 'warning'`(기본값 `'normal'`)을 추가해서, `warning`이면 테두리가 주황색이 되게 해요.
+`Card`에 선택 props `tone?: 'normal' | 'warning'`(기본 `'normal'`)을 추가해서 `warning`이면 주황 테두리로.
+
 | 쓰는 법 | 화면 |
 |---|---|
-| `<Card title="타이레놀">` | 회색 테두리 (지금과 같음) |
+| `<Card title="타이레놀">` | 회색 테두리 |
 | `<Card title="아목시실린" tone="warning">` | 주황 테두리 |
 
-<details><summary>힌트</summary>
+**힌트**: `` className={`card card-${tone}`} ``, CSS에 `.card-warning { border-color: orange; }`, 기본값은 구조 분해에서 `tone = 'normal'`.
 
-`className`을 템플릿 문자열로 조합해요: `` `card card-${tone}` ``. CSS에 `.card-warning { border-color: orange; }` 추가. 기본값은 구조 분해에서 `tone = 'normal'`.
+<details><summary>정답 보기</summary>
+
+```tsx
+interface CardProps {
+  title: string;
+  children: ReactNode;
+  footer?: ReactNode;
+  tone?: 'normal' | 'warning';
+}
+
+export function Card({ title, children, footer, tone = 'normal' }: CardProps) {
+  return (
+    <article className={`card card-${tone}`}>
+      <h3>{title}</h3>
+      <div>{children}</div>
+      {footer && <footer>{footer}</footer>}
+    </article>
+  );
+}
+```
+```css
+.card-warning { border-color: orange; }
+```
 </details>
 
 ## 자주 막히는 곳

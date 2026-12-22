@@ -500,91 +500,144 @@ node src/lab/09-reducer.test.ts
 - reducer의 `undone` 분기를 일부러 `delete state[action.key]; return state;`로 바꿔 보고 다시 실행하면 어떤 줄이 ❌가 될지 예측해 봐요.
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
 ### 과제 1. reducer에 "모두 먹음" 넣기 (30분)
-**상황**: 모듈 ⑤ 과제 2에서 `모두 먹음`을 만들었다면, 그때는 `TodayDoseList` 안의 state였어요. 이제 상태 변경 규칙은 `intakeReducer` 한 곳에 모였으니 **새 규칙(action)도 거기에** 넣어요.
+**상황**: 상태 변경 규칙은 이제 `intakeReducer`에 모여 있어요. 새 규칙 `markedAll`도 거기에 넣어요.
 
-**만들 것**: 새 action `{ type: 'markedAll'; keys: string[] }` (`keys` = 오늘 항목 전체 key)
-| 전 상태 | action | 후 상태 |
-|---|---|---|
-| `{}` | `markedAll`, keys `['12-08:00','13-09:00']` | `{ '12-08:00': 'TAKEN', '13-09:00': 'TAKEN' }` |
-| `{ '12-08:00': 'SKIPPED' }` | 같음 | `{ '12-08:00': 'SKIPPED', '13-09:00': 'TAKEN' }` (이미 처리한 건 그대로) |
+action: `{ type: 'markedAll'; keys: string[] }` (`keys` = 오늘 항목 전체 key)
 
-**시작 코드**: 새 파일은 없어요. 아래 세 곳을 고쳐요.
-- `src/domain/intakeReducer.ts`: action 유니온과 `switch`
-- `src/lab/09-reducer.test.ts`: 맨 아래에 검사 줄 추가 (아래 틀을 붙여 넣고 `?`를 채우기)
-  ```ts
-  // 5. 모두 먹음: 이미 처리한 건 그대로, 나머지만 TAKEN
-  const s4 = intakeReducer({ '12-08:00': 'SKIPPED' }, { type: 'markedAll', keys: ['12-08:00', '13-09:00'] });
-  expectEqual('모두 먹음', s4, ? );
-  ```
-- `src/pages/TodayPage.tsx`의 `TodayBoard`: 버튼
+| 전 상태 | 후 상태 (keys `['12-08:00','13-09:00']`) |
+|---|---|
+| `{}` | `{ '12-08:00': 'TAKEN', '13-09:00': 'TAKEN' }` |
+| `{ '12-08:00': 'SKIPPED' }` | `{ '12-08:00': 'SKIPPED', '13-09:00': 'TAKEN' }` |
+
+**고칠 곳**: `src/domain/intakeReducer.ts`, `src/lab/09-reducer.test.ts`, `src/pages/TodayPage.tsx`의 `TodayBoard`
 
 **순서**
-1. **테스트부터**: 위 틀을 붙여 넣고 `?`를 표의 두 번째 줄 "후 상태"로 채워요. 지금은 타입 에러가 나요(아직 없는 action이라서). 그게 정상이에요.
-2. `IntakeAction` 유니온에 한 줄 추가해요. 그러면 reducer의 `switch`에서 빨간 줄이 나요. 왜 나는지 힌트 1을 보세요.
-3. `case 'markedAll':`을 만들어 표대로 새 객체를 돌려줘요.
-4. `node src/lab/09-reducer.test.ts`가 전부 ✅인지 봐요.
-5. `TodayBoard`에 `모두 먹음` 버튼을 만들고, 처리 안 한 항목이 없으면 숨겨요.
-6. (서버 저장) 버튼 핸들러에서 처리 안 한 항목마다 `saveIntake`를 불러요.
+1. **테스트부터**: 아래를 테스트 파일 맨 아래에 붙이고 `?`를 표의 두 번째 줄로 채워요(지금은 타입 에러가 정상).
+   ```ts
+   // 5. 모두 먹음: 이미 처리한 건 그대로, 나머지만 TAKEN
+   const s4 = intakeReducer({ '12-08:00': 'SKIPPED' }, { type: 'markedAll', keys: ['12-08:00', '13-09:00'] });
+   expectEqual('모두 먹음', s4, ? );
+   ```
+2. `IntakeAction`에 한 줄 추가 → `switch`에 빨간 줄
+3. `case 'markedAll'` 작성 → `node src/lab/09-reducer.test.ts` 전부 ✅
+4. `TodayBoard`에 `모두 먹음` 버튼 (처리 안 한 항목이 없으면 숨김)
+5. 버튼 핸들러에서 처리 안 한 항목마다 `saveIntake`
 
-<details><summary>힌트 1: switch의 빨간 줄은 왜?</summary>
+**힌트**
+- 빨간 줄은 reducer 끝의 `never` 검사가 "처리 안 한 action이 있다"고 알려 주는 거예요.
+- case 안: `state`를 복사 → `keys`마다 아직 없으면 `'TAKEN'` → 복사본 return.
+- 여러 개 저장은 `Promise.all(목록.map(…))`(2단계 ⑧).
 
-reducer 맨 끝의 `never` 검사(2단계 ④ 망라 검사)가 "처리 안 한 action 종류가 있다"고 알려 주는 거예요. 고쳐야 할 곳을 컴파일러가 찾아 준 셈이에요.
-</details>
-<details><summary>힌트 2: case 안에서</summary>
+<details><summary>정답 보기</summary>
 
-```text
-next = state 복사
-keys마다: next[key]가 아직 없으면 → 'TAKEN'
-return next
+```ts
+// intakeReducer.ts
+export type IntakeAction =
+  | { type: 'marked'; key: string; status: IntakeStatus }
+  | { type: 'undone'; key: string }
+  | { type: 'reset'; records: IntakeRecord[] }
+  | { type: 'markedAll'; keys: string[] };
+
+// switch 안
+case 'markedAll': {
+  const next = { ...state };
+  for (const key of action.keys) {
+    if (next[key] === undefined) next[key] = 'TAKEN'; // 이미 처리한 건 그대로
+  }
+  return next;
+}
 ```
-`marked`처럼 원본 `state`는 건드리지 않아요.
-</details>
-<details><summary>힌트 3: 여러 개를 동시에 저장</summary>
+```ts
+// 09-reducer.test.ts
+expectEqual('모두 먹음', s4, { '12-08:00': 'SKIPPED', '13-09:00': 'TAKEN' });
+```
+```tsx
+// TodayBoard 안 (doses 계산 아래)
+const pending = doses.filter((d) => statusByKey[d.key] === undefined);
 
-`await Promise.all(안처리.map((d) => saveIntake(…)))` (2단계 ⑧). 실패했을 때 되돌리는 건 선택이에요. 어떻게 되돌릴지(전 상태를 기억해 두기?) 생각만 해 봐도 좋아요.
+async function handleMarkAll() {
+  const targets = pending; // 누른 순간의 목록
+  dispatch({ type: 'markedAll', keys: targets.map((d) => d.key) });
+  setSaveError(null);
+  try {
+    await Promise.all(targets.map((d) => saveIntake(d.scheduleId, date, d.time, 'TAKEN')));
+  } catch {
+    for (const d of targets) dispatch({ type: 'undone', key: d.key }); // 실패하면 되돌림
+    setSaveError('저장하지 못했어요. 다시 눌러 주세요.');
+  }
+}
+
+// JSX: <TodaySummary …/> 아래
+{pending.length > 0 && <button onClick={handleMarkAll}>모두 먹음</button>}
+```
 </details>
 
-**확인**
-1. 테스트 실행 결과 6줄이 전부 ✅.
-2. 화면: 하나 `건너뛰기` → `모두 먹음` → 그 하나만 `건너뜀`, 버튼 사라짐, 위쪽 요약 숫자도 같이 바뀜.
-3. 새로고침해도 그대로(서버에 저장됐으니까).
+**확인**: 테스트 6줄 전부 ✅, 화면에서 `모두 먹음` → 남은 항목이 `먹음`, 요약 숫자도 같이 바뀌고 버튼이 사라지면 성공.
 
 ### 과제 2. 닉네임 바꾸기 (20분)
-**상황**: 요약 문구 `나님, 오늘…`의 닉네임은 `App`의 상수 `DEMO_USER`에서 와요. 화면 위쪽 입력칸에서 닉네임을 바꾸면 요약 문구가 바로 바뀌게 해서, Context 값이 바뀔 때 무슨 일이 일어나는지 봐요.
+**상황**: 요약 문구 `나님, 오늘…`의 닉네임을 입력칸에서 바꾸면 바로 반영되게 해요.
 
-**만들 것**
 | 한 것 | 요약 문구 |
 |---|---|
 | 처음 | `나님, 오늘 …` |
-| 닉네임 칸에 `길동` 입력 | `길동님, 오늘 …` (입력하는 즉시) |
+| 닉네임 칸에 `길동` | `길동님, 오늘 …` (치는 즉시) |
 
 **순서**
-1. `App`에서 `DEMO_USER` 상수를 `useState`로 바꿔요(`const [user, setUser] = useState(DEMO_USER)`).
-2. `<CurrentUserProvider user={user}>`로 넘겨요.
-3. `<TodayPage />` 위에 `<input>`을 두고, 바꾸면 `setUser`로 **새 객체**를 만들어요.
-4. `TodaySummary` 맨 위에 `console.log('TodaySummary 렌더링')`을 넣고 입력해 봐요.
+1. `App`의 `DEMO_USER`를 `useState`로
+2. `<CurrentUserProvider user={user}>`
+3. `<TodayPage />` 위에 `<input>`, 바꾸면 `setUser`로 **새 객체**
+4. `TodaySummary` 맨 위에 `console.log('TodaySummary 렌더링')`
 
-<details><summary>힌트 1: 새 객체로</summary>
+**힌트**
+- `prev.nickname = …`처럼 고치면 같은 객체라 다시 안 그려요(모듈 ③). `{ ...prev, nickname }`.
+- 지금은 `App` state가 바뀌어 아래 전부가 다시 그려져서, "Context 때문인지 부모 때문인지" 구분이 안 돼요. 모듈 ⑫에서 다시 봐요.
 
-`setUser((prev) => ({ ...prev, nickname: e.target.value }))`. `prev.nickname = …`으로 고치면 React가 "같은 객체"로 보고 다시 그리지 않아요(모듈 ③).
+<details><summary>정답 보기</summary>
+
+```tsx
+import { useState } from 'react';
+
+const DEMO_USER = { id: 1, nickname: '나' };
+
+export default function App() {
+  const [user, setUser] = useState(DEMO_USER);
+  return (
+    <CurrentUserProvider user={user}>
+      <label>
+        닉네임{' '}
+        <input value={user.nickname} onChange={(e) => setUser((prev) => ({ ...prev, nickname: e.target.value }))} />
+      </label>
+      <TodayPage />
+    </CurrentUserProvider>
+  );
+}
+```
 </details>
-<details><summary>힌트 2: 로그가 몇 번 찍히나?</summary>
 
-Context 값이 바뀌면 그 값을 `useCurrentUser()`로 읽는 컴포넌트가 다시 렌더링돼요. 지금은 `App`의 state가 바뀌었으니 `App` 아래 전부가 다시 그려지기도 해요. 그래서 이 실험만으로는 "Context 때문인지 부모 때문인지" 구분이 안 돼요. 모듈 ⑫에서 `memo`와 함께 다시 봐요.
-</details>
+**확인**: 표대로 바뀌고, 한 글자마다 콘솔 로그가 찍히면 성공.
 
-**확인**: 표대로 문구가 바뀌고, 한 글자 칠 때마다 콘솔에 로그가 찍히면 성공.
+### 생각해 보기 (선택)
+달력 화면도 오늘 체크 상태를 보여 줘야 해요. 세 방법의 단점을 한 줄씩 적어 보세요.
 
-### 생각해 보기 (선택, 기록에 적기)
-달력 화면도 오늘 체크 상태를 보여 줘야 해요. 방법 세 가지의 단점을 한 줄씩 적어 보세요. 모듈 ⑩에서 답이 나와요.
-| 방법 | 단점 (직접 적기) |
+| 방법 | 단점 |
 |---|---|
-| `TodayBoard`의 reducer를 `App`까지 끌어올림 | ? |
-| reducer 결과를 Context에 넣음 | ? |
-| 달력 화면이 서버에서 다시 불러옴 | ? |
+| reducer를 `App`까지 끌어올림 | ? |
+| reducer 결과를 Context에 | ? |
+| 달력이 서버에서 다시 불러옴 | ? |
+
+<details><summary>정답 예시</summary>
+
+| 방법 | 단점 |
+|---|---|
+| App까지 끌어올림 | App이 모든 화면의 데이터를 알게 되고, 바뀔 때마다 앱 전체가 다시 그려져요. 날짜마다 상태를 다 들고 있어야 해요. |
+| Context에 | 끌어올림과 같은 문제 + 값이 바뀌면 읽는 곳 전부 다시 그려져요. 서버와 맞추는 일(불러오기·저장·실패)은 여전히 직접 해야 해요. |
+| 서버에서 다시 | 같은 데이터를 화면마다 또 요청하고, 한 화면에서 체크한 걸 다른 화면이 언제 다시 불러올지 직접 정해야 해요. |
+
+모듈 ⑩의 답: 서버 데이터는 **서버 상태 캐시**(TanStack Query)에 맡기고, 저장하면 관련 캐시를 무효화해요.
+</details>
 
 ## 자주 막히는 곳
 - **`useCurrentUser`에서 "Provider 안에서만…" 에러** → `App`에서 `CurrentUserProvider`로 감싸지 않았거나, 감싼 범위 **밖**의 컴포넌트에서 썼어요.

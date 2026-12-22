@@ -346,29 +346,25 @@ warning react(jsx-key): Missing "key" prop for element in iterator.
 - 같은 약을 하루에 두 번 먹는 경우가 바로 "약 이름 key"가 중복되는 상황이에요. 그래서 `PlannedDose.key`를 `스케줄ID-시각`으로 만들었어요.
 
 ## 직접 해보기
-과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
+과제마다 **상황 → 만들 것 → 순서 → 힌트 → 확인** 순서예요. 시작 코드의 `TODO`만 채우면 돼요. 정답은 맨 아래 **정답 보기**를 눌러야 보여요. 먼저 직접 해 보고 비교하세요.
 
 ### 과제 1. 아침·점심·저녁으로 묶기 (30분)
-**상황**: 오늘 먹을 약이 많아지면 한 줄로 쭉 늘어선 목록은 보기 힘들어요. 시간대 제목 아래에 묶어서 보여 주고 싶어요.
+**상황**: 오늘 약을 시간대 제목 아래에 묶어서 보여 줘요. 항목이 없는 시간대는 제목도 안 보여요.
 
-**만들 것**: 2027-01-06의 샘플 데이터로 이런 화면
-```text
-아침
-  08:00 타이레놀 / 08:00 오메가3 / 08:00 아목시실린 / 09:00 비타민D
-점심
-  16:00 아목시실린
-저녁
-  20:00 타이레놀
-```
 | 시각 | 시간대 |
 |---|---|
 | `00:00` ~ `11:59` | `아침` |
 | `12:00` ~ `17:59` | `점심` |
 | `18:00` ~ `23:59` | `저녁` |
 
-항목이 하나도 없는 시간대는 **제목도 안 보여요**. (연습에서는 시각만 보여도 돼요. 약 이름까지는 더 해 보기.)
+2027-01-06 샘플 데이터의 기대 화면:
+```text
+아침  08:00 / 08:00 / 08:00 / 09:00
+점심  16:00
+저녁  20:00
+```
 
-**시작 코드** ① 시각 → 시간대 함수 `src/domain/period.ts` (React와 상관없는 순수 함수라 `domain/`에 둬요)
+**시작 코드** ① `src/domain/period.ts` (순수 함수라 `domain/`에)
 ```ts
 // 모듈 ⑤ 직접 해보기: 시각 → 시간대 (React와 상관없는 순수 함수)
 export type Period = '아침' | '점심' | '저녁';
@@ -380,7 +376,7 @@ export function periodOf(time: string): Period {
   return '아침';
 }
 ```
-② 화면 `src/lab/tasks/05-task.tsx` (`App.tsx`에서 `Task05`를 보여 주세요)
+② `src/lab/tasks/05-task.tsx` (`App.tsx`에서 `Task05`를 보여 주세요)
 ```tsx
 // 모듈 ⑤ 직접 해보기: 시간대별 묶음
 import type { PlannedDose } from '../../domain/doses.ts';
@@ -408,67 +404,107 @@ export function Task05() {
 ```
 
 **순서**
-1. `periodOf`부터 만들어요. 아래 "확인 1"로 표의 경계값을 먼저 통과시켜요.
-2. `GroupedDoses`에서 `PERIODS.map(...)`으로 시간대마다 `<section>`(또는 `<li>`)을 그려요.
-3. 그 안에서 `doses.filter(...)`로 이 시간대 것만 골라 `<ul>`로 그려요.
-4. 고른 게 0개면 그 시간대는 `null`을 돌려줘요.
-5. `console.log` 줄들을 지워요.
+1. `periodOf` 완성
+2. `GroupedDoses`에서 `PERIODS.map`으로 시간대마다 제목 + 목록
+3. 그 안에서 `doses.filter`로 이 시간대 것만, 0개면 `null`
+4. `console.log` 줄 지우기
 
-<details><summary>힌트 1: 시각 비교</summary>
+**힌트**
+- `HH:mm` 문자열은 자릿수가 같아서 **문자열 비교**(`'08:00' < '12:00'`)가 곧 시간 비교예요.
+- `map` 안에서 변수를 쓰려면 화살표 함수 본문을 `{ …; return …; }`로.
+- `map`이 두 번이니 key도 두 군데: 바깥은 시간대 이름, 안쪽은 `d.key`.
 
-`'08:00' < '12:00'`처럼 `HH:mm` 문자열은 **그냥 문자열 비교**로 시간 순서와 같아요(자릿수가 항상 같으니까). 숫자로 바꿀 필요 없어요.
-</details>
-<details><summary>힌트 2: map 안에서 filter</summary>
+<details><summary>정답 보기</summary>
 
-```text
-PERIODS.map(period =>
-   items = doses 중 periodOf(d.time) === period 인 것
-   items가 비었으면 → null
-   아니면 → 제목 + items.map(...)
-)
+```ts
+// src/domain/period.ts
+export function periodOf(time: string): Period {
+  if (time < '12:00') return '아침';
+  if (time < '18:00') return '점심';
+  return '저녁';
+}
 ```
-`map` 콜백 안에서 변수를 만들려면 화살표 함수 본문을 `{ ... return ...; }`으로 써요.
-</details>
-<details><summary>힌트 3: key는 어디에 몇 개?</summary>
+```tsx
+// src/lab/tasks/05-task.tsx (import에 periodOf 추가)
+import { PERIODS, periodOf } from '../../domain/period.ts';
 
-`map`이 두 번이니 key도 두 군데예요. 바깥은 시간대 이름(`'아침'`…)이 겹치지 않으니 key로 좋아요. 안쪽은 지금처럼 `d.key`.
+function GroupedDoses({ doses }: { doses: PlannedDose[] }) {
+  return (
+    <div>
+      {PERIODS.map((period) => {
+        const items = doses.filter((d) => periodOf(d.time) === period);
+        if (items.length === 0) return null; // 비어 있으면 제목도 안 그림
+        return (
+          <section key={period}>
+            <h3>{period}</h3>
+            <ul>
+              {items.map((d) => (
+                <li key={d.key}>{d.time}</li>
+              ))}
+            </ul>
+          </section>
+        );
+      })}
+    </div>
+  );
+}
+```
 </details>
 
-**확인**
-1. `periodOf`: 브라우저 콘솔 대신 아래를 `GroupedDoses` 위에 잠깐 넣어 보세요. 모두 `true`면 통과, 확인 후 지워요.
-   ```ts
-   console.log(periodOf('11:59') === '아침', periodOf('12:00') === '점심', periodOf('17:59') === '점심', periodOf('18:00') === '저녁');
-   ```
-2. 화면이 위 예시와 같고, 콘솔에 key 경고(`Each child in a list should have a unique "key"`)가 없으면 성공.
-3. (더 해 보기) `sampleSchedules`에서 16:00을 지워 보세요. `점심` 제목이 사라지나요?
+**확인**: 화면이 기대 화면과 같고, 콘솔에 key 경고가 없으면 성공. (더 해 보기: 샘플에서 16:00을 지우면 `점심` 제목이 사라지나요?)
 
 ### 과제 2. 남은 것 모두 먹음 (20분)
-**상황**: 아침에 약을 한꺼번에 먹었으면 하나씩 누르기 귀찮아요. 아직 **처리 안 한 것만** 한 번에 먹음으로 바꾸는 버튼이 있으면 좋겠어요.
+**상황**: 아직 **처리 안 한 것만** 한 번에 `먹음`으로 바꾸는 버튼을 `TodayDoseList` 위에 둬요.
 
-**만들 것**: 따라치기 `TodayDoseList` 맨 위에 `모두 먹음` 버튼
-| 지금 상태 | 버튼 누른 뒤 |
+| 지금 | 버튼 누른 뒤 |
 |---|---|
-| 08:00 타이레놀 `건너뜀`, 나머지 미처리 | 타이레놀은 그대로 `건너뜀`, 나머지 전부 `먹음` |
-| 전부 처리됨 | 버튼이 **안 보임** |
+| 08:00 타이레놀 `건너뜀`, 나머지 미처리 | 타이레놀은 `건너뜀` 그대로, 나머지 전부 `먹음` |
+| 전부 처리됨 | 버튼 **안 보임** |
 
 **순서**
-1. "처리 안 한 항목"을 고르는 식을 먼저 써요(지금 숨기기 체크에서 쓰는 조건과 같아요).
-2. 그 개수가 0이면 버튼을 안 그려요.
-3. 버튼을 누르면 `statusByKey`를 **새 객체**로 만들어 `set…`해요.
+1. 처리 안 한 항목을 고르는 식 (숨기기 체크와 같은 조건)
+2. 0개면 버튼을 안 그림
+3. 누르면 `statusByKey`를 **새 객체**로 만들어 저장
 
-<details><summary>힌트 1: 처리 안 한 항목</summary>
+**힌트**
+- 조건: `statusByKey[d.key] === undefined`.
+- 갱신 함수 안에서 `{ ...prev }`로 복사하고 복사본에 넣어요. 원본 `prev`는 그대로라 괜찮아요.
 
-`statusByKey[d.key] === undefined`인 것. `filter`로 고르면 배열이 나와요.
+<details><summary>정답 보기</summary>
+
+```tsx
+// const doneCount = … 아래
+const pending = doses.filter((d) => statusByKey[d.key] === undefined);
+
+function markAll() {
+  setStatusByKey((prev) => {
+    const next = { ...prev };
+    for (const d of pending) next[d.key] = 'TAKEN';
+    return next;
+  });
+}
+
+// return 안, <label> 위
+{pending.length > 0 && <button onClick={markAll}>모두 먹음</button>}
+```
 </details>
-<details><summary>힌트 2: 새 객체 만들기</summary>
 
-`{ ...prev }`로 복사해 두고, 처리 안 한 항목마다 `next[d.key] = 'TAKEN'`을 넣은 뒤 그 `next`를 돌려주는 갱신 함수를 써요. 복사본을 고치는 건 괜찮아요(원본 `prev`는 그대로니까).
+**확인**: 하나 `건너뛰기` → `모두 먹음` → 그 하나만 `건너뜀`이고 버튼이 사라지면 성공.
+
+### 생각해 보기 (선택)
+`건너뛰기` 이유(`부작용`, `깜빡함`, `기타`)도 남기려면, 지금 상태 `Record<string, IntakeStatus>`를 어떤 타입으로 바꿔야 할까요? 타입만 적어 보세요.
+
+<details><summary>정답 예시 (답은 하나가 아니에요)</summary>
+
+```ts
+type SkipReason = '부작용' | '깜빡함' | '기타';
+type DoseState =
+  | { status: 'TAKEN' }
+  | { status: 'SKIPPED'; reason: SkipReason };
+type StatusByKey = Record<string, DoseState>;
+```
+판별 유니온으로 "건너뛸 때만 이유가 있다"를 타입이 보장해요(2단계 ⑥의 `IntakeRecord`와 같은 방법).
 </details>
-
-**확인**: 하나를 `건너뛰기` → `모두 먹음`을 누르면 그 하나만 `건너뜀`으로 남고 버튼이 사라지면 성공.
-
-### 생각해 보기 (선택, 기록에 적기)
-`건너뛰기`할 때 이유(`부작용`, `깜빡함`, `기타`)도 남기고 싶어요. 지금 상태 모양 `Record<string, IntakeStatus>`에 이유를 담을 자리가 있나요? 없다면 어떤 타입으로 바꿀지 **타입만** 적어 보세요. (답은 하나가 아니에요. 2단계 ⑥에서 `IntakeRecord`를 판별 유니온으로 만든 방법이 참고가 돼요.)
 
 ## 자주 막히는 곳
 - **화면에 `0`이 혼자 찍힘** → `{n && ...}` 함정. `{n > 0 && ...}`.
