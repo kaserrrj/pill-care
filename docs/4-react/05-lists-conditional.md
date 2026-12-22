@@ -346,18 +346,129 @@ warning react(jsx-key): Missing "key" prop for element in iterator.
 - 같은 약을 하루에 두 번 먹는 경우가 바로 "약 이름 key"가 중복되는 상황이에요. 그래서 `PlannedDose.key`를 `스케줄ID-시각`으로 만들었어요.
 
 ## 직접 해보기
-1. `TodayDoseList` 위쪽에 **시간대별 묶음 제목**을 넣어 보세요.
+과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
 
-   | 시각 | 묶음 |
-   |---|---|
-   | 00:00 ~ 11:59 | `아침` |
-   | 12:00 ~ 17:59 | `점심` |
-   | 18:00 ~ 23:59 | `저녁` |
+### 과제 1. 아침·점심·저녁으로 묶기 (30분)
+**상황**: 오늘 먹을 약이 많아지면 한 줄로 쭉 늘어선 목록은 보기 힘들어요. 시간대 제목 아래에 묶어서 보여 주고 싶어요.
 
-   - 화면: `아침` 제목 아래 08:00·09:00 항목들, `점심` 아래 16:00, `저녁` 아래 20:00. 항목이 없는 묶음은 제목도 안 보이게.
-   - 힌트: 2단계 ⑤의 `groupBy`를 쓰거나, 묶음 목록 `['아침','점심','저녁']`을 `map` 하고 그 안에서 다시 `filter` → `map`. 바깥 `map`의 key와 안쪽 `map`의 key가 각각 필요해요.
-2. `건너뛰기`를 누를 때 이유를 고르게 해요(`부작용`, `깜빡함`, `기타`). 지금 상태 구조(`Record<string, IntakeStatus>`)로 이유까지 담을 수 있을까? 안 되면 어떤 타입으로 바꿀지 먼저 적어 보세요(답은 하나가 아니에요).
-3. 목록 맨 위에 `모두 먹음` 버튼: 아직 처리 안 한 항목만 전부 TAKEN으로. 이미 다 처리했으면 버튼을 숨겨요.
+**만들 것**: 2027-01-06의 샘플 데이터로 이런 화면
+```text
+아침
+  08:00 타이레놀 / 08:00 오메가3 / 08:00 아목시실린 / 09:00 비타민D
+점심
+  16:00 아목시실린
+저녁
+  20:00 타이레놀
+```
+| 시각 | 시간대 |
+|---|---|
+| `00:00` ~ `11:59` | `아침` |
+| `12:00` ~ `17:59` | `점심` |
+| `18:00` ~ `23:59` | `저녁` |
+
+항목이 하나도 없는 시간대는 **제목도 안 보여요**. (연습에서는 시각만 보여도 돼요. 약 이름까지는 더 해 보기.)
+
+**시작 코드** ① 시각 → 시간대 함수 `src/domain/period.ts` (React와 상관없는 순수 함수라 `domain/`에 둬요)
+```ts
+// 모듈 ⑤ 직접 해보기: 시각 → 시간대 (React와 상관없는 순수 함수)
+export type Period = '아침' | '점심' | '저녁';
+export const PERIODS: Period[] = ['아침', '점심', '저녁'];
+
+export function periodOf(time: string): Period {
+  // TODO: '00:00'~'11:59' 아침, '12:00'~'17:59' 점심, 나머지 저녁
+  console.log(time); // 다 만들면 이 줄은 지워요
+  return '아침';
+}
+```
+② 화면 `src/lab/tasks/05-task.tsx` (`App.tsx`에서 `Task05`를 보여 주세요)
+```tsx
+// 모듈 ⑤ 직접 해보기: 시간대별 묶음
+import type { PlannedDose } from '../../domain/doses.ts';
+import { dosesOn } from '../../domain/doses.ts';
+import { sampleSchedules } from '../../data/sample.ts';
+
+import { PERIODS } from '../../domain/period.ts';
+
+// ── 2단계: 묶어서 그리기 ──
+function GroupedDoses({ doses }: { doses: PlannedDose[] }) {
+  // TODO: PERIODS를 map → 그 시간대의 doses를 filter → 비어 있으면 제목도 안 그리기
+  console.log(PERIODS); // 다 만들면 이 줄은 지워요
+  return (
+    <ul>
+      {doses.map((d) => (
+        <li key={d.key}>{d.time}</li>
+      ))}
+    </ul>
+  );
+}
+
+export function Task05() {
+  return <GroupedDoses doses={dosesOn(sampleSchedules, '2027-01-06')} />;
+}
+```
+
+**순서**
+1. `periodOf`부터 만들어요. 아래 "확인 1"로 표의 경계값을 먼저 통과시켜요.
+2. `GroupedDoses`에서 `PERIODS.map(...)`으로 시간대마다 `<section>`(또는 `<li>`)을 그려요.
+3. 그 안에서 `doses.filter(...)`로 이 시간대 것만 골라 `<ul>`로 그려요.
+4. 고른 게 0개면 그 시간대는 `null`을 돌려줘요.
+5. `console.log` 줄들을 지워요.
+
+<details><summary>힌트 1: 시각 비교</summary>
+
+`'08:00' < '12:00'`처럼 `HH:mm` 문자열은 **그냥 문자열 비교**로 시간 순서와 같아요(자릿수가 항상 같으니까). 숫자로 바꿀 필요 없어요.
+</details>
+<details><summary>힌트 2: map 안에서 filter</summary>
+
+```text
+PERIODS.map(period =>
+   items = doses 중 periodOf(d.time) === period 인 것
+   items가 비었으면 → null
+   아니면 → 제목 + items.map(...)
+)
+```
+`map` 콜백 안에서 변수를 만들려면 화살표 함수 본문을 `{ ... return ...; }`으로 써요.
+</details>
+<details><summary>힌트 3: key는 어디에 몇 개?</summary>
+
+`map`이 두 번이니 key도 두 군데예요. 바깥은 시간대 이름(`'아침'`…)이 겹치지 않으니 key로 좋아요. 안쪽은 지금처럼 `d.key`.
+</details>
+
+**확인**
+1. `periodOf`: 브라우저 콘솔 대신 아래를 `GroupedDoses` 위에 잠깐 넣어 보세요. 모두 `true`면 통과, 확인 후 지워요.
+   ```ts
+   console.log(periodOf('11:59') === '아침', periodOf('12:00') === '점심', periodOf('17:59') === '점심', periodOf('18:00') === '저녁');
+   ```
+2. 화면이 위 예시와 같고, 콘솔에 key 경고(`Each child in a list should have a unique "key"`)가 없으면 성공.
+3. (더 해 보기) `sampleSchedules`에서 16:00을 지워 보세요. `점심` 제목이 사라지나요?
+
+### 과제 2. 남은 것 모두 먹음 (20분)
+**상황**: 아침에 약을 한꺼번에 먹었으면 하나씩 누르기 귀찮아요. 아직 **처리 안 한 것만** 한 번에 먹음으로 바꾸는 버튼이 있으면 좋겠어요.
+
+**만들 것**: 따라치기 `TodayDoseList` 맨 위에 `모두 먹음` 버튼
+| 지금 상태 | 버튼 누른 뒤 |
+|---|---|
+| 08:00 타이레놀 `건너뜀`, 나머지 미처리 | 타이레놀은 그대로 `건너뜀`, 나머지 전부 `먹음` |
+| 전부 처리됨 | 버튼이 **안 보임** |
+
+**순서**
+1. "처리 안 한 항목"을 고르는 식을 먼저 써요(지금 숨기기 체크에서 쓰는 조건과 같아요).
+2. 그 개수가 0이면 버튼을 안 그려요.
+3. 버튼을 누르면 `statusByKey`를 **새 객체**로 만들어 `set…`해요.
+
+<details><summary>힌트 1: 처리 안 한 항목</summary>
+
+`statusByKey[d.key] === undefined`인 것. `filter`로 고르면 배열이 나와요.
+</details>
+<details><summary>힌트 2: 새 객체 만들기</summary>
+
+`{ ...prev }`로 복사해 두고, 처리 안 한 항목마다 `next[d.key] = 'TAKEN'`을 넣은 뒤 그 `next`를 돌려주는 갱신 함수를 써요. 복사본을 고치는 건 괜찮아요(원본 `prev`는 그대로니까).
+</details>
+
+**확인**: 하나를 `건너뛰기` → `모두 먹음`을 누르면 그 하나만 `건너뜀`으로 남고 버튼이 사라지면 성공.
+
+### 생각해 보기 (선택, 기록에 적기)
+`건너뛰기`할 때 이유(`부작용`, `깜빡함`, `기타`)도 남기고 싶어요. 지금 상태 모양 `Record<string, IntakeStatus>`에 이유를 담을 자리가 있나요? 없다면 어떤 타입으로 바꿀지 **타입만** 적어 보세요. (답은 하나가 아니에요. 2단계 ⑥에서 `IntakeRecord`를 판별 유니온으로 만든 방법이 참고가 돼요.)
 
 ## 자주 막히는 곳
 - **화면에 `0`이 혼자 찍힘** → `{n && ...}` 함정. `{n > 0 && ...}`.

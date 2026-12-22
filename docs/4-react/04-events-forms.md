@@ -344,17 +344,115 @@ export function FormActionLab() {
 표의 마지막 줄이 함정이에요. 액션이 끝나면 React가 비제어 입력을 초기화해서, **검사 실패여도 사용자가 친 값이 사라져요.** 실무에선 실패 시 입력값을 state로 돌려주고 `defaultValue`로 다시 채우는 식으로 보완해요. 이 단계에서는 제어 폼을 쓰고, 폼 액션은 "이런 방식도 있다" 정도로 알아 두면 돼요.
 
 ## 직접 해보기
-1. `MedicationForm`에 **식전/식후** 선택(`<select>`)을 추가해요. 값은 `MealTiming` 세 가지.
+과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
 
-   | 선택 | 제출되는 값 |
-   |---|---|
-   | (처음) | `'AFTER_MEAL'` (기본값) |
-   | 식전 | `'BEFORE_MEAL'` |
-   | 아무때나 | `'ANYTIME'` |
+시작 코드: `src/lab/tasks/04-task.tsx`. `App.tsx`에서 `Task04`를 보여 주세요.
+```tsx
+// 모듈 ④ 직접 해보기
+import { useState } from 'react';
+import type { MealTiming } from '@shared';
 
-   - 힌트: `FormValues`에 필드 추가, `handleChange`의 이벤트 타입에 `HTMLSelectElement` 추가. 단, `CreateMedicationInput`에는 mealTiming이 없어요(스케줄에 있음). `onSubmit`으로 어떻게 넘길지 고민해 보세요(타입을 넓히거나, 두 번째 인자로).
-2. 이름 칸에 **20자 제한**: 20자를 넘으면 에러 `이름은 20자 이하`, 그리고 글자 수 `(12/20)`을 칸 옆에 실시간으로. 글자 수를 state로 따로 두지 않아요.
-3. `BubblingDemo`에서 `stopPropagation`을 지우고 순서를 확인한 뒤, 카드 `div`의 `onClick`을 `onClickCapture`로 바꾸면 순서가 어떻게 되는지 확인해요(캡처 단계: 위에서 아래로).
+// ── 과제 1: 식전·식후 고르기 (제어 select) ──
+const OPTIONS: { value: MealTiming; label: string }[] = [
+  { value: 'BEFORE_MEAL', label: '식전' },
+  { value: 'AFTER_MEAL', label: '식후' },
+  { value: 'ANYTIME', label: '아무때나' },
+];
+
+function MealTimingSelect({ value, onChange }: { value: MealTiming; onChange: (v: MealTiming) => void }) {
+  // TODO: <select value={value} onChange={...}> 안에 OPTIONS를 <option>으로
+  console.log(value, onChange, OPTIONS); // 다 만들면 이 줄은 지워요
+  return <select />;
+}
+
+// ── 과제 2: 이름 20자 제한 + 글자 수 ──
+const MAX_NAME = 20;
+
+function NameInput() {
+  const [name, setName] = useState('');
+  // TODO: 글자 수, 에러 메시지를 name에서 계산 (state 추가 금지)
+  console.log(MAX_NAME); // 다 만들면 이 줄은 지워요
+  return <input value={name} onChange={(e) => setName(e.target.value)} />;
+}
+
+export function Task04() {
+  const [timing, setTiming] = useState<MealTiming>('AFTER_MEAL');
+  return (
+    <section>
+      <h2>과제 1</h2>
+      <MealTimingSelect value={timing} onChange={setTiming} />
+      <p>고른 값: {timing}</p>
+      <h2>과제 2</h2>
+      <NameInput />
+    </section>
+  );
+}
+```
+
+### 과제 1. 식전·식후 고르기 (20분)
+**상황**: 약을 등록할 때 식전/식후도 고르고 싶어요. 우선 **고르는 칸 하나만** 따로 만들어 보고, 잘 되면 폼에 붙여요.
+
+**만들 것**: `MealTimingSelect` (부모가 값을 들고 있는 **제어** select)
+| 한 것 | 화면 |
+|---|---|
+| 처음 | 선택칸 `식후`, 아래 `고른 값: AFTER_MEAL` |
+| `식전` 고름 | `고른 값: BEFORE_MEAL` |
+| `아무때나` 고름 | `고른 값: ANYTIME` |
+
+**순서**
+1. `<select value={value}>` 안에 `OPTIONS.map(...)`으로 `<option value=… key=…>라벨</option>`을 만들어요.
+2. `onChange`에서 고른 값(`e.target.value`)을 부모의 `onChange`로 넘겨요.
+3. 타입 에러가 나면 힌트 2를 보세요.
+4. `console.log` 줄을 지워요.
+
+<details><summary>힌트 1: select도 input과 같은 방식</summary>
+
+원리 3의 제어 컴포넌트 그림 그대로예요: `value`는 부모가 준 값, 바뀌면 `onChange`로 알림. 이 컴포넌트는 state가 **없어요**. 값의 주인은 `Task04`예요.
+</details>
+<details><summary>힌트 2: string은 MealTiming에 못 넣는다는 에러</summary>
+
+`e.target.value`의 타입은 그냥 `string`이에요. 하지만 option 값은 우리가 `OPTIONS`로만 넣었으니 셋 중 하나가 확실해요. 이럴 때 `as MealTiming`으로 "내가 보장한다"고 알려 줄 수 있어요(2단계 ④의 타입 단언).
+</details>
+
+**확인**: 표대로 `고른 값`이 바뀌면 성공.
+**더 해 보기(선택)**: `MedicationForm`에 붙이려면 `CreateMedicationInput`에는 mealTiming이 없다는 문제가 있어요(스케줄의 필드라서). `onSubmit`으로 어떻게 넘길지 두 가지 방법을 생각해서 기록에 적어 보세요(답은 하나가 아니에요).
+
+### 과제 2. 이름 20자 제한 (15분)
+**상황**: 약 이름이 너무 길면 카드가 깨져요. 입력하면서 글자 수를 보여 주고, 넘으면 에러를 보여 주고 싶어요.
+
+**만들 것**: `NameInput`
+| 입력 | 입력칸 옆 | 아래 |
+|---|---|---|
+| (비어 있음) | `(0/20)` | |
+| `타이레놀` | `(4/20)` | |
+| 21자 이상 | `(21/20)` | 빨간 `이름은 20자 이하` |
+
+**순서**
+1. `name`으로 글자 수와 에러 문구를 **계산**해요(새 state 금지).
+2. input 옆에 `(글자수/20)`을 붙여요.
+3. 에러가 있으면 `<p className="error">`로 보여 줘요.
+
+<details><summary>힌트</summary>
+
+글자 수는 `name.length`. 에러는 `name.length > MAX_NAME ? '…' : null` 같은 식으로 계산해 두고, 화면에서는 `{error && <p …>}`. 따라치기 `MedicationForm`의 `errors`가 state가 아닌 것과 같은 이유예요(원리 4).
+</details>
+
+**확인**: 한 글자씩 칠 때마다 숫자가 바로 바뀌고, 21번째 글자에서 에러가 나오면 성공.
+
+### 과제 3 (선택). 이벤트 순서 실험 (10분)
+따라치기 `BubblingDemo`에서
+1. `stopPropagation` 줄을 지우고 `삭제`를 눌러 콘솔 순서를 적어요.
+2. 카드 `div`의 `onClick`을 `onClickCapture`로 바꾸고 다시 눌러 순서를 적어요.
+| 실험 | 콘솔 순서 (직접 채우기) |
+|---|---|
+| stopPropagation 있음 | 1, 2 |
+| 지움 | ? |
+| onClickCapture | ? |
+
+<details><summary>힌트</summary>
+
+이벤트는 위(문서)에서 아래(버튼)로 내려가는 **캡처** 단계를 먼저 지나고, 그다음 아래에서 위로 올라오는 **버블** 단계를 지나요. `Capture`가 붙은 핸들러는 내려가는 길에 실행돼요.
+</details>
 
 ## 자주 막히는 곳
 - **등록 누르면 화면이 깜빡이고 다 사라짐** → `e.preventDefault()`를 빼먹어서 브라우저가 페이지를 새로 불렀어요.

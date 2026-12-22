@@ -306,17 +306,95 @@ export function StateDeeperLab() {
 3번은 모듈 ⑦에서 `useState(() => toDateString(new Date()))`처럼 써요.
 
 ## 직접 해보기
-1. `PillStock` 컴포넌트: 남은 알약 수(처음 10)를 state로 두고 `1알 먹기` 버튼을 누르면 1씩 줄어요.
+과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
 
-   | 남은 수 | 화면 | 버튼 |
-   |---|---|---|
-   | 10 ~ 4 | `남은 알약: N알` | 활성 |
-   | 3 ~ 1 | `남은 알약: N알 (곧 떨어져요)` | 활성 |
-   | 0 | `다 먹었어요. 재처방 받으세요` | 비활성(`disabled`) |
+시작 코드: `src/lab/tasks/03-task.tsx`. `App.tsx`에서 `Task03`을 보여 주세요.
+```tsx
+// 모듈 ③ 직접 해보기
+import { useState } from 'react';
 
-   - 힌트: 표시는 state 하나에서 **계산**해요. "곧 떨어져요 여부"를 state로 또 두지 않아요.
-2. `+2알 보충` 버튼: 한 클릭에 `setStock`을 **두 번** 불러서 2가 늘게 해 보세요. 값으로 넘기면 왜 1만 늘까?
-3. `DoseToggles`에 `전부 먹음` 버튼을 추가해요. 모든 항목의 `taken`을 true로 바꾸는 **새 배열**을 만들어요.
+// ── 과제 1·2: 남은 알약 ──
+function PillStock() {
+  const [stock, setStock] = useState(10);
+
+  const isEmpty = false; // TODO: stock으로 계산
+  const isLow = false; // TODO: 1~3개일 때 true
+
+  function takeOne() {
+    // TODO: 1 줄이기
+  }
+
+  function refillTwo() {
+    // TODO(과제 2): setStock을 두 번 불러서 2 늘리기
+  }
+
+  console.log(setStock, isLow); // 다 만들면 이 줄은 지워요
+  return (
+    <div>
+      <p>남은 알약: {stock}알</p>
+      <button onClick={takeOne} disabled={isEmpty}>
+        1알 먹기
+      </button>
+      <button onClick={refillTwo}>+2알 보충</button>
+    </div>
+  );
+}
+
+export function Task03() {
+  return <PillStock />;
+}
+```
+
+### 과제 1. 남은 알약 세기 (20분)
+**상황**: 약통에 알약이 10개 있어요. 먹을 때마다 하나씩 줄고, 거의 떨어지면 알려 주고, 다 떨어지면 더 못 먹게 막고 싶어요.
+
+**만들 것**: `PillStock`의 화면
+| 남은 수 | 글자 | `1알 먹기` 버튼 |
+|---|---|---|
+| 10 ~ 4 | `남은 알약: 7알` | 누를 수 있음 |
+| 3 ~ 1 | `남은 알약: 2알 (곧 떨어져요)` | 누를 수 있음 |
+| 0 | `다 먹었어요. 재처방 받으세요` | 회색(비활성) |
+
+**순서**
+1. `takeOne`: `setStock`으로 1 줄여요.
+2. `isEmpty`, `isLow`를 `stock`으로 계산해요. **state를 새로 만들지 않아요.**
+3. `<p>`의 글자를 표대로 바꿔요(세 경우).
+4. `console.log` 줄을 지워요.
+
+<details><summary>힌트 1: 왜 state를 더 만들면 안 되나</summary>
+
+"곧 떨어짐"은 `stock`만 알면 언제든 알 수 있어요. 따로 state로 두면 `stock`을 바꿀 때마다 그것도 같이 바꿔야 하고, 빠뜨리면 화면이 어긋나요. 렌더링은 "계산"이라 매번 다시 계산해도 괜찮아요(원리 2). 모듈 ④ 원리 4 "계산할 수 있는 건 state로 두지 않는다"에서 자세히 다뤄요.
+</details>
+<details><summary>힌트 2: 글자가 세 가지</summary>
+
+먼저 `isEmpty`면 다른 문장, 아니면 `남은 알약: N알` 뒤에 `isLow && ' (곧 떨어져요)'`. 삼항 하나 + `&&` 하나로 돼요.
+</details>
+
+**확인**: 버튼을 10번 누르는 동안 4번째(남은 3)부터 `(곧 떨어져요)`가 붙고, 10번째에 문장이 바뀌며 버튼이 회색이 되면 성공.
+
+### 과제 2. 한 번에 2알 보충 (10분)
+**상황**: 보충 버튼은 `setStock`을 **두 번** 불러서 2를 늘리게 짜고 싶어요. 그런데 그냥 쓰면 1만 늘어요. 왜 그런지 확인하고 고쳐요.
+
+**만들 것**: `+2알 보충`을 누르면 정확히 2 늘기 (`5알` → `7알`)
+
+**순서**
+1. 먼저 일부러 `setStock(stock + 1)`을 두 번 써서 눌러 보세요. 몇 개 늘었나요?
+2. 원리 3의 표를 보고 왜 그런지 학습 기록에 한 줄 적어요.
+3. 두 번 불러도 2가 늘도록 고쳐요.
+
+<details><summary>힌트</summary>
+
+값 대신 **함수**를 넘기면 React가 대기열의 직전 값을 넣어 불러 줘요. 따라치기의 `+3 (갱신 함수로)` 버튼을 보세요.
+</details>
+
+**확인**: 1번에서는 1만 늘고, 고친 뒤에는 2가 늘면 성공.
+
+### 과제 3 (선택). 전부 먹음 (10분)
+따라치기 `DoseToggles`에 `전부 먹음` 버튼을 추가해요. 누르면 모든 항목이 `✅ 먹음`.
+<details><summary>힌트</summary>
+
+`toggle`처럼 `map`으로 **새 배열**을 만들되, 모든 항목을 `{ ...d, taken: true }`로. `push`나 `d.taken = true`는 안 돼요(원리 4).
+</details>
 
 ## 자주 막히는 곳
 - **set 하고 바로 다음 줄에서 새 값을 기대** → 이전 값이에요(스냅숏). 새 값이 필요하면 계산해서 변수에 담아 쓰고, 그 값을 set 해요.

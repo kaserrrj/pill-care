@@ -223,7 +223,7 @@ export function useTodayData(date: string): LoadState<TodayData> & { reload: () 
 ```
 ⑦의 `TodayPage`와 달라진 점:
 - **effect 안에서 바로 `setState`를 부르지 않아요.** 결과가 도착한 `then` 콜백 안에서만 불러요. 처음 상태는 `useState`의 초기값 `'loading'`이에요.
-- `reload`: 버튼에서 부르는 **이벤트 핸들러용** 함수. 여기서 `'loading'`으로 바꾸고 `version`을 올려 effect를 다시 돌려요(⑦ 직접 해보기 2번의 답 중 하나).
+- `reload`: 버튼에서 부르는 **이벤트 핸들러용** 함수. 여기서 `'loading'`으로 바꾸고 `version`을 올려 effect를 다시 돌려요(⑦ 직접 해보기 과제 2의 답 중 하나).
 - 돌려주는 값: `{ ...state, reload }`. 판별 유니온에 함수 하나를 붙였어요.
 
 ### 4. 오늘 화면 정리 `src/pages/TodayPage.tsx`
@@ -418,16 +418,93 @@ export function RefDeeperLab() {
 | 2초 기다리기 | A는 2초 흐르고 B는 그대로(3초마다) | 같은 `useNow` 훅이지만 **각자 state·타이머**를 가져요(원리 4) |
 
 ## 직접 해보기
-1. **`useLocalStorage(key, 초기값)` 훅**: `useState`처럼 `[값, set함수]`를 돌려주되, 값이 바뀌면 `localStorage`에 저장하고 처음엔 저장된 값을 읽어요. "처리한 항목 숨기기" 체크 상태를 새로고침해도 유지되게 써 봐요.
+과제마다 **상황 → 만들 것 → 시작 코드 → 순서 → 힌트(눌러서 펼치기) → 확인** 순서예요. 시작 코드의 `TODO` 자리만 채우면 돼요. 힌트는 막혔을 때 하나씩만 펼쳐 보세요.
 
-   | 동작 | 결과 |
-   |---|---|
-   | 숨기기 체크 → 새로고침 | 여전히 체크됨 |
-   | 개발자 도구 → Application → Local Storage | `hideDone: true` 보임 |
+### 과제 1. 새로고침해도 남는 "숨기기" (30분)
+**상황**: `처리한 항목 숨기기`를 켜 둬도 새로고침하면 꺼져요. 매일 켜는 설정이라 브라우저에 저장해 두고 싶어요. 이런 일은 여러 곳에서 쓸 수 있으니 **커스텀 훅**으로 만들어요.
 
-   - 힌트: 처음 읽기는 `useState`의 **초기값 함수**로(렌더링마다 읽지 않게). 저장은 effect(바깥 시스템 = localStorage와 동기화). 값은 `JSON.stringify`/`JSON.parse`.
-2. **폼 에러 칸에 포커스**: `MedicationForm`에서 제출했는데 이름이 비어 있으면 이름 칸에, 용량이 틀리면 용량 칸에 커서가 가게 해요. ref는 두 개.
-3. (생각해 보기) `useTodayData`를 달력 화면(한 달 치)에서도 쓰려면 어떤 인자가 더 필요할까? 이름은 뭐가 좋을까? 모듈 ⑩에서 이 고민을 라이브러리가 어떻게 풀었는지 비교해 봐요.
+**만들 것**: `useState`와 똑같이 쓰지만 `localStorage`에 저장되는 훅
+```tsx
+// 바꾸기 전
+const [hideDone, setHideDone] = useState(false);
+// 바꾼 뒤 (쓰는 쪽은 이 한 줄만 바뀜)
+const [hideDone, setHideDone] = useLocalStorage('hideDone', false);
+```
+| 한 것 | 결과 |
+|---|---|
+| 처음 (저장된 값 없음) | 체크 안 됨 (초기값 `false`) |
+| 체크 → 새로고침 | **여전히 체크됨** |
+| 개발자 도구 → Application → Local Storage → `localhost:5173` | 키 `hideDone`, 값 `true` |
+| 그 값을 지우고 새로고침 | 다시 체크 안 됨 |
+
+**시작 코드**: `src/hooks/useLocalStorage.ts`
+```ts
+// 모듈 ⑧ 직접 해보기 과제 1: localStorage에 저장되는 useState
+import { useState } from 'react';
+
+export function useLocalStorage<T>(key: string, initialValue: T): [T, (value: T) => void] {
+  // TODO 1: 처음 한 번만 localStorage.getItem(key)를 읽어서, 있으면 JSON.parse, 없으면 initialValue
+  //         (힌트: useState에 "함수"를 넘기면 첫 렌더링에만 실행돼요)
+  const [value, setValue] = useState<T>(initialValue);
+
+  // TODO 2: value가 바뀔 때마다 localStorage.setItem(key, JSON.stringify(value))
+  //         (어떤 훅? 의존성 배열에는 무엇이?)
+  console.log(key); // 다 만들면 이 줄은 지워요
+
+  return [value, setValue];
+}
+```
+
+**순서**
+1. TODO 2(저장)부터 만들어요. Local Storage 창에 값이 생기는지 봐요. 이때는 새로고침하면 아직 꺼져요.
+2. TODO 1(처음 읽기)을 만들어요. 이제 새로고침해도 남아요.
+3. `TodayDoseList`의 `useState(false)`를 `useLocalStorage('hideDone', false)`로 바꿔요.
+4. `console.log` 줄을 지워요.
+
+<details><summary>힌트 1: 저장은 왜 effect?</summary>
+
+localStorage는 React 바깥 세계예요. "value가 바뀌면 바깥에 맞춘다" = effect. 의존성은 effect 안에서 쓰는 `key`, `value`.
+</details>
+<details><summary>힌트 2: 처음 읽기는 왜 "함수"로?</summary>
+
+`useState(읽기())`라고 쓰면 `읽기()`가 **렌더링마다** 실행돼요(결과는 첫 번째만 쓰지만). `useState(() => 읽기())`처럼 함수를 넘기면 첫 렌더링에만 실행돼요. 모듈 ③의 초기값 함수, 따라치기 `TodayPage`의 `useState(() => toDateString(new Date()))`와 같아요.
+</details>
+<details><summary>힌트 3: 저장된 값이 없을 때</summary>
+
+`localStorage.getItem(key)`는 없으면 `null`이에요. `null`이면 `initialValue`, 아니면 `JSON.parse(저장된 문자열) as T`.
+</details>
+
+**확인**: 표의 네 줄이 모두 맞으면 성공.
+
+### 과제 2. 틀린 칸으로 커서 옮기기 (20분)
+**상황**: 등록 폼을 제출했는데 에러가 나면, 사용자가 어느 칸이 틀렸는지 찾아서 다시 눌러야 해요. 틀린 칸에 커서가 **자동으로** 가면 편하겠죠.
+
+**만들 것**: `MedicationForm` 제출 시
+| 입력 | 제출하면 커서가 가는 곳 |
+|---|---|
+| 이름 비어 있음, 용량 500 | 이름 칸 |
+| 이름 `타이레놀`, 용량 `0` | 용량 칸 |
+| 둘 다 틀림 | 이름 칸 (위에 있는 칸 먼저) |
+| 둘 다 맞음 | (등록됨, 커서 이동 없음) |
+
+**순서**
+1. `useRef<HTMLInputElement>(null)`로 ref를 두 개 만들어요(`nameRef`, `doseRef`).
+2. 각 `<input>`에 `ref={…}`를 달아요.
+3. 제출 핸들러에서 에러를 검사한 뒤, 이름 에러가 있으면 이름 칸에, 아니고 용량 에러가 있으면 용량 칸에 `focus()`.
+
+<details><summary>힌트 1: focus 부르기</summary>
+
+따라치기의 `입력칸으로` 버튼: `inputRef.current?.focus()`. `?.`는 아직 연결 전(`null`)일 때를 위한 거예요.
+</details>
+<details><summary>힌트 2: 에러는 이미 계산되어 있어요</summary>
+
+`MedicationForm`은 렌더링 중에 `errors = validate(values)`를 계산해 두고, `handleSubmit`의 `if (hasError) return;`에서 멈춰요. 그 `return` 바로 **앞**에서 `if (errors.name) … else if (errors.doseMg) …`로 포커스를 옮기면 돼요.
+</details>
+
+**확인**: 표의 네 줄대로 커서가 가면 성공.
+
+### 생각해 보기 (선택, 기록에 적기)
+`useTodayData(date)`를 달력 화면(한 달 치)에서도 쓰려면 인자가 무엇으로 바뀌어야 할까요? 훅 이름은 뭐가 좋을까요? 모듈 ⑩에서 라이브러리(TanStack Query)가 같은 고민을 "쿼리 키"로 어떻게 풀었는지 비교해 봐요.
 
 ## 자주 막히는 곳
 - **`Cannot read properties of null (reading 'focus')`** → 렌더링 중에 썼거나, 요소가 아직 화면에 없어요(조건부 렌더링으로 숨겨진 상태). `?.`과 함께 이벤트 핸들러에서.
