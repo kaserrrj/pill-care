@@ -111,6 +111,112 @@ const hours = times.map((t) => Number(t.slice(0, 2))); // t: string, hours: numb
 ```
 "매개변수는 꼭 적는다"의 예외예요. `times.map`이 "string 하나씩 넘겨줄게"라고 이미 정해 두었기 때문에, 그 자리에 넣는 화살표 함수의 `t`는 **들어갈 자리(문맥)를 보고** string으로 추론돼요. 그래서 `map`, `filter`, `find`, 이벤트 핸들러(React) 같은 콜백에서는 타입을 거의 안 적어요. 반대로 혼자 선언하는 함수(`function f(t)`)는 문맥이 없어서 적어야 해요.
 
+### 자주 쓰는 배열 메서드
+`map`처럼 콜백을 받는 배열 메서드는 앞으로 계속 나와요(React에서 목록 그리기는 `map`, 삭제는 `filter`, 하나 고르기는 `find`). **무엇을 돌려주는지**로 구분하면 외우기 쉬워요. 모두 위의 문맥 추론 덕분에 콜백 매개변수 타입은 안 적어도 돼요.
+
+| 메서드 | 하는 일 | 돌려주는 것 (TS 타입) | Java Stream |
+|---|---|---|---|
+| `map` | 하나씩 바꾸기 | 길이가 같은 새 배열 (`U[]`) | `map` |
+| `filter` | 조건에 맞는 것만 남기기 | 새 배열, 없으면 `[]` (`T[]`) | `filter` |
+| `find` | 조건에 맞는 첫 번째 찾기 | 요소 하나 또는 `undefined` (`T \| undefined`) | `filter` + `findFirst` |
+| `some` | 하나라도 맞는지 | `boolean` | `anyMatch` |
+| `every` | 전부 맞는지 | `boolean` | `allMatch` |
+| `reduce` | 하나의 값으로 합치기 | 합계 등 아무 값 | `reduce` |
+| `forEach` | 하나씩 실행만 하기 | 없음 (`void`) | `forEach` |
+
+- Java Stream과 달리 `.stream()`도 `.collect()`도 없어요. 배열에서 바로 부르고, `map`·`filter`는 바로 새 배열을 돌려줘요(지연 실행이 아님). 그래서 `filter(...).map(...)`처럼 이어 쓰면 중간 배열이 하나 생겨요.
+- `find`가 `T | undefined`를 돌려주는 게 중요해요. 못 찾을 수 있으니 TS가 `?.`나 `if`로 확인하라고 해요(Java의 `Optional`과 같은 역할).
+
+확인해 보기 `src/02-array-methods.ts` (선택):
+```ts
+// 자주 쓰는 배열 메서드: "무엇을 돌려주는지"로 구분해요
+const meds = [
+  { id: 1, name: '타이레놀', count: 2, active: true },
+  { id: 2, name: '오메가3', count: 1, active: false },
+  { id: 3, name: '비타민D', count: 1, active: true },
+];
+
+// map: 하나씩 바꾸기 → 길이가 같은 새 배열 (string[])
+const names = meds.map((m) => m.name);
+console.log('1. map', names);
+
+// filter: 조건에 맞는 것만 → 새 배열 (없으면 [])
+const active = meds.filter((m) => m.active);
+console.log('2. filter', active.length);
+
+// find: 조건에 맞는 첫 번째 → 요소 하나 또는 undefined
+const omega = meds.find((m) => m.id === 2);
+console.log('3. find', omega?.name); // undefined일 수 있어서 ?. 필요
+console.log(
+  '3. find(없음)',
+  meds.find((m) => m.id === 99),
+);
+
+// some / every: true/false
+console.log(
+  '4. some',
+  meds.some((m) => m.count >= 2),
+);
+console.log(
+  '5. every',
+  meds.every((m) => m.active),
+);
+
+// reduce: 하나의 값으로 합치기 (0에서 시작해 count를 더함)
+const total = meds.reduce((sum, m) => sum + m.count, 0);
+console.log('6. reduce', total);
+
+// forEach: 하나씩 실행만, 돌려주는 것 없음
+meds.forEach((m) => console.log('7. forEach', m.name));
+
+// 이어 쓰기: 복용 중인 약 이름만
+console.log(
+  '8. filter+map',
+  meds.filter((m) => m.active).map((m) => m.name),
+);
+
+// 흔한 실수 1: { }를 쓰면 return도 직접
+const wrong = meds.map((m) => {
+  m.name;
+});
+console.log('9. return 빠짐', wrong);
+
+// 흔한 실수 2: sort는 원본을 바꿈, toSorted는 새 배열
+const byCount = meds.toSorted((a, b) => a.count - b.count);
+console.log(
+  '10. toSorted',
+  byCount.map((m) => m.id),
+  '원본',
+  meds.map((m) => m.id),
+);
+```
+```bash
+node src/02-array-methods.ts
+```
+```
+1. map [ '타이레놀', '오메가3', '비타민D' ]
+2. filter 2
+3. find 오메가3
+3. find(없음) undefined
+4. some true
+5. every false
+6. reduce 4
+7. forEach 타이레놀
+7. forEach 오메가3
+7. forEach 비타민D
+8. filter+map [ '타이레놀', '비타민D' ]
+9. return 빠짐 [ undefined, undefined, undefined ]
+10. toSorted [ 2, 3, 1 ] 원본 [ 1, 2, 3 ]
+```
+
+자주 하는 실수:
+- **`{ }`를 쓰면 `return`도 직접 써야 해요.** 9번처럼 `map((m) => { m.name; })`은 `[undefined, undefined, undefined]`가 되고, TS도 에러를 안 내요(결과 타입이 `void[]`가 될 뿐). `(m) => m.name` 또는 `(m) => { return m.name; }`로 써요.
+- **`sort`는 원본을 바꿔요.** 원본을 지키려면 `toSorted`를 써요(10번). 같은 짝으로 `reverse`/`toReversed`도 있어요. React state 배열은 원본을 바꾸면 안 되니 이 차이가 4단계에서 중요해져요.
+- **`forEach`는 `await`를 기다려 주지 않아요.** `forEach(async ...)` 다음 줄이 먼저 실행돼요. 순서대로 기다리려면 `for...of`, 동시에 하려면 `await Promise.all(meds.map(async ...))`를 써요(모듈 ⑧).
+- `reduce`는 시작값(`0`)을 꼭 넣어요. 빼면 첫 요소가 시작값이 되어 타입이 꼬이고, 빈 배열이면 에러가 나요.
+
+우선 `map`, `filter`, `find` 세 개부터 손에 익히면 돼요.
+
 ### 템플릿 문자열의 타입
 `` `${name} ${mg}mg` ``는 안에 무엇을 넣든 결과가 항상 `string`이에요. `${}` 안에는 number, boolean도 넣을 수 있고 자동으로 문자열로 바뀌어요. 객체를 넣으면 `[object Object]`가 되니 객체는 속성을 꺼내서 넣어요.
 
@@ -189,6 +295,7 @@ npm run check
 - [ ] 위 실행 결과가 똑같이 나오고 `npm run check` 통과
 - [ ] `memo`는 `string`, `unit`은 `'mg'`인 이유를 설명할 수 있다
 - [ ] `unknown` 값을 쓰기 전에 무엇을 해야 하는지 말할 수 있다
+- [ ] `map`·`filter`·`find`가 각각 무엇을 돌려주는지(`find`는 왜 `?.`가 필요한지) 말할 수 있다
 - [ ] `nextDoseTime` 과제를 커밋했다 (`feat(playground): 기본 타입 연습`)
 
 ## 링크 (2026-12-17 확인, TypeScript 7.0.2)
