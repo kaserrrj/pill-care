@@ -4,7 +4,8 @@
 - 모듈 ①의 "화면별 데이터 목록"에서 **테이블과 관계**를 뽑아 ERD로 그린다
 - 2단계 TS 타입(`shared/src`)과 테이블을 **대조표**로 맞추고, 다른 점을 설명할 수 있다
 - 확장성 포인트: 모든 데이터에 **사용자 ID**, 가족 공유는 **별도 권한 테이블**
-- `design/schema.sql`을 1단계에서 띄운 PostgreSQL에 **실제로 만들고** 조회해 본다
+- 12/22에 확정한 `design/schema.sql`을 1단계에서 띄운 PostgreSQL에 **실제로 만들고** 조회해 본다
+- 공통 컬럼, 플래그 삭제, 변경 이력처럼 **실무 테이블에 늘 붙는 것**이 왜 필요한지 설명할 수 있다
 
 ## 건너뛰기 체크
 (DB 설계는 실무 경험이 있으니 대부분 넘어가도 될 거예요. 3, 4번만 확인하세요.)
@@ -31,6 +32,7 @@ flowchart LR
 ## 원리 2: 사용자 ID와 권한 테이블 (확장성)
 ```mermaid
 erDiagram
+  app_user ||--|| user_setting : "설정 1줄"
   app_user ||--o{ medication : "가진다"
   app_user ||--o{ intake_record : "기록한다"
   app_user ||--o{ share_permission : "주인(owner)"
@@ -60,12 +62,36 @@ type DoseSchedule =
 
 예시는 **A + B 섞어서** 썼어요: 종류·간격은 부모 테이블(A), 시각 목록은 자식 테이블(B). 알림(8단계)과 통계(6단계)가 "몇 시에 먹어야 하나"를 행 단위로 읽어야 해서요.
 
+## 원리 4: 공통 컬럼, 플래그 삭제, 변경 이력
+확정 설계는 모든 테이블에 아래 **공통 6컬럼**을 붙였어요.
+
+| 컬럼 | 뜻 | 누가 채우나 |
+|---|---|---|
+| `created_at`, `created_by` | 입력 시각, 입력한 사용자 | 백엔드 공통 코드 (6단계 JPA Auditing) |
+| `updated_at`, `updated_by` | 수정 시각, 수정한 사용자 | 〃 |
+| `deleted_at`, `deleted_by` | 삭제 시각, 삭제한 사용자 | 〃 (삭제 = 이 두 칸 채우기) |
+
+```mermaid
+flowchart LR
+  A["S04 삭제 버튼"] --> B["UPDATE medication<br/>SET deleted_at = now()"]
+  B --> C["약 목록·오늘 화면<br/>WHERE deleted_at IS NULL → 안 보임"]
+  B --> D["달력·날짜 상세·통계<br/>약의 deleted_at은 안 따짐 → 지난 기록 그대로"]
+```
+- **플래그 삭제**: `DELETE`를 쓰면 그 약의 지난 복용 기록까지 같이 사라져서 12/30 달성률이 나중에 바뀌어요. 그래서 줄은 남기고 `deleted_at`만 채워요(회사 시스템의 `DEL_YN`과 같은 생각).
+- **유니크와 충돌**: "먹음"을 되돌리면(플래그 삭제) 같은 회차를 다시 체크할 때 새 줄이 들어가야 해요. 그냥 `UNIQUE`면 삭제된 줄 때문에 막혀요. 그래서 **살아 있는 줄끼리만** 검사하는 부분 유니크 인덱스를 써요.
+  ```sql
+  CREATE UNIQUE INDEX uq_intake_dose ON intake_record (schedule_id, scheduled_at) WHERE deleted_at IS NULL;
+  ```
+- **변경 이력** `change_history`: 누가 언제 무엇을 바꿨는지 바뀌기 전·후 값(JSON)을 남겨요. DB 트리거 대신 백엔드 공통 코드가 넣기로 했어요. 이력은 FK 없이 `user_id`(데이터 주인)만 둬서, 탈퇴할 때 그 사람 이력을 한 번에 지울 수 있게 했어요.
+
 ## 해설: TS 타입 ↔ 테이블 대조표
 | TS (`shared/src`) | PostgreSQL | 메모 |
 |---|---|---|
 | `id: number` | `bigint GENERATED ALWAYS AS IDENTITY` | Oracle 시퀀스 대신. JS number는 2^53까지라 실제로 충분 |
 | `userId` (camelCase) | `user_id` (snake_case) | 이름 변환은 6단계 JPA·JSON 직렬화가 처리 |
-| `doseMg: number` | `numeric(8,2)` | 소수 용량(0.5mg) 대비. 정수만 쓸 거면 `integer` |
+| `strength?: string` ('5mg', '25mcg') | `varchar(30)` (NULL 허용) | 단위가 mg, mcg, IU로 여러 가지라 숫자 대신 글자 |
+| `itemSeq?: string` | `varchar(20)` (NULL 허용) | 식약처 품목기준코드. 직접 친 약이면 비어요 |
+| `doseQty: number` (MedicationSchedule) | `numeric(4,1)` | 한 번에 몇 정. 0.5정 대비 소수 한 자리 |
 | `memo?: string` | `text` (NULL 허용) | `?` 선택 속성 = NULL 허용 |
 | `createdAt: string` (ISO) | `timestamptz` | 시간대 포함 시각. JSON에선 ISO 문자열로 주고받음 |
 | `startDate: string` ('2026-12-30') | `date` | 날짜만 |
@@ -78,9 +104,9 @@ type DoseSchedule =
 ## 따라치기
 ### 1) dbdiagram.io로 ERD 그리기
 1. https://dbdiagram.io 접속 → **Go to App** (로그인 없이도 그려져요. 저장·공유하려면 무료 가입)
-2. 왼쪽 편집기 내용을 지우고 [`erd-example.dbml`](erd-example.dbml)을 붙여 넣기 → 오른쪽에 ERD가 그려짐
+2. 왼쪽 편집기 내용을 지우고 확정본 [`design/erd.dbml`](../../design/erd.dbml)을 붙여 넣기 → 오른쪽에 ERD가 그려짐
 3. 표를 드래그해서 보기 좋게 배치 → **Export → PNG**
-4. 내 버전은 `design/erd.dbml`(텍스트 원본), `design/erd.png`로 저장
+4. 정리한 그림은 [`design/erd.png`](../../design/erd.png)에도 있어요. 내가 바꿔 보고 싶은 게 있으면 `design/practice.md`에 적어요
 
 DBML 읽는 법:
 ```
@@ -93,12 +119,12 @@ Table medication {
 
 ### 2) 실제 DB에 만들기
 1단계 compose의 PostgreSQL이 떠 있어야 해요(`docker compose up -d`, Docker Desktop 실행 중).
-[`schema-example.sql`](schema-example.sql)을 `design/schema.sql`로 복사한 뒤 저장소 루트에서:
+확정본 [`design/schema.sql`](../../design/schema.sql)을 저장소 루트에서 실행해요:
 ```bash
 # 컨테이너 안의 psql에 파일 내용을 흘려 넣기 (-i: 표준입력 연결)
 docker exec -i pill-postgres psql -U pill -d pillcare < design/schema.sql
 # 예시 데이터 넣기
-docker exec -i pill-postgres psql -U pill -d pillcare < docs/3-design/seed-example.sql
+docker exec -i pill-postgres psql -U pill -d pillcare < design/seed.sql
 # 달력용 집계 + 공유 조회 쿼리 실행
 docker exec -i pill-postgres psql -U pill -d pillcare < docs/3-design/query-example.sql
 ```
@@ -106,8 +132,8 @@ docker exec -i pill-postgres psql -U pill -d pillcare < docs/3-design/query-exam
 ```
     day     | taken | total | rate
 ------------+-------+-------+------
- 2026-12-30 |     1 |     2 |   50
- 2026-12-31 |     1 |     1 |  100
+ 2026-12-30 |     3 |     5 |   60
+ 2026-12-31 |     1 |     2 |   50
 ```
 > `-U pill -d pillcare`는 `.env`의 `POSTGRES_USER`, `POSTGRES_DB` 값이에요. 바꿨다면 맞춰서.
 > `schema.sql` 맨 위의 `DROP TABLE`은 몇 번이고 다시 실행하려고 넣은 실습용이에요. 데이터가 전부 지워져요.
@@ -137,7 +163,7 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 ## 직접 해보기: 화면 데이터 → 테이블 매핑
 
 ### 문제
-모듈 ①의 화면 데이터가 예시 스키마의 **어느 테이블, 어느 컬럼**에 들어가는지 표로 채우세요. 담을 곳이 없으면 `design/schema.sql`을 고치세요.
+모듈 ①의 화면 데이터가 확정 스키마(`design/schema.sql`)의 **어느 테이블, 어느 컬럼**에 들어가는지 표로 채우세요. 담을 곳이 없으면 고칠 내용을 적어요.
 
 ### 완성 예시 (S02 일부)
 | 화면 | 데이터 | 저장/계산 | 어디에? |
@@ -145,12 +171,13 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 | S02 | 약 이름 | 저장 | `medication.name` |
 | S02 | 3개 중 1개 먹음 | 계산 | 오늘 `intake_record`의 TAKEN 수 ÷ 오늘 먹을 수 |
 
-### 시작 틀 (`design/screens.md` 맨 아래)
+### 시작 틀 (`design/practice.md` 맨 아래)
 ```markdown
 ## 화면 데이터 → 테이블 매핑
 | 화면 | 데이터 | 저장/계산 | 어디에? |
 |---|---|---|---|
-| S02 | 용량 | ? | ? |
+| S02 | 함량 | ? | ? |
+| S02 | 한 번에 몇 정 | ? | ? |
 | S02 | 먹을 시각 | ? | ? |
 | S02 | 식전/식후 | ? | ? |
 | S02 | 상태 | ? | ? |
@@ -166,15 +193,13 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 ```
 
 ### 순서
-1. 예시 스키마를 내 것으로 복사해서 실행
+1. 확정 스키마를 실행 (따라치기 2를 했으면 건너뛰기)
    ```bash
-   cp docs/3-design/schema-example.sql design/schema.sql
    docker exec -i pill-postgres psql -U pill -d pillcare < design/schema.sql
    ```
 2. DBeaver에서 테이블을 보며 `?` 채우기
 3. 모듈 ① 표에만 있는 데이터도 줄 추가
-4. 담을 곳이 없으면 `design/schema.sql` 수정 → 1번 명령 다시 실행
-5. `design/erd.dbml` 고치고 PNG 다시 내보내기
+4. 담을 곳이 없으면 `practice.md`에 고칠 내용 적기 (확정본을 바꿀 땐 말해 주세요. 4·6단계가 같이 바뀌어요)
 
 ### 힌트
 <details><summary>저장 vs 계산</summary>
@@ -184,7 +209,7 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 
 <details><summary>요일은 어디에?</summary>
 
-`seed-example.sql`에서 비타민D가 어떻게 들어갔는지 보세요.
+`design/seed.sql`에서 비타민D가 어떻게 들어갔는지 보세요.
 </details>
 
 <details><summary>아침 식전, 저녁 식후인 약은?</summary>
@@ -192,29 +217,27 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 식전/식후가 어느 테이블에 있는지 보면, 테이블을 안 고치고도 담을 수 있어요.
 </details>
 
-<details><summary>컬럼 추가 후 seed가 에러</summary>
-
-새 컬럼이 `NOT NULL`인데 seed가 값을 안 넣었어요. `DEFAULT`를 주거나 NULL을 허용하세요.
-</details>
 
 ### 답 (다 해 본 뒤에 펼치기)
 <details><summary>매핑표 답</summary>
 
 | 화면 | 데이터 | 저장/계산 | 어디에? |
 |---|---|---|---|
-| S02 | 용량 | 저장 | `medication.dose_mg` |
+| S02 | 함량 | 저장 | `medication.strength` |
+| S02 | 한 번에 몇 정 | 저장 | `medication_schedule.dose_qty` |
 | S02 | 먹을 시각 | 저장 | `schedule_time.time_of_day` |
 | S02 | 식전/식후 | 저장 | `medication_schedule.meal_timing` |
 | S02 | 상태 | 저장 | `intake_record.status` (기록 없으면 "아직") |
 | S04 | 스케줄 종류 | 저장 | `medication_schedule.kind` |
 | S04 | 요일 | 저장 | `schedule_time.weekday` (요일 하나당 한 줄, 매일이면 NULL) |
 | S04 | N시간 | 저장 | `medication_schedule.every_hours` |
-| S04 | 시작일·종료일 | 저장 | `medication_schedule.start_date`, `end_date` |
+| S04 | 시작일·종료일 | 저장 | `medication_schedule.start_date`, `end_date` (처방 기간으로 계산한 값) |
 | S05 | 날짜별 색 | 계산 | 날짜별 TAKEN 수 ÷ 전체 수 (`query-example.sql` 첫 쿼리) |
 | S06 | 실제 먹은 시각 | 저장 | `intake_record.taken_at` |
 
 - 아침 식전·저녁 식후인 약: 약 하나에 스케줄 두 개. 테이블 수정 없음.
-- 예시 화면 기준으로는 담을 곳이 없는 데이터가 없어요. 내 화면에 다른 데이터(예: 남은 알약 수)가 있으면 컬럼을 추가해요.
+- 설정 화면의 기본 식사 시각·재알림 간격은 `user_setting`에 있어요.
+- 확정 화면 기준으로는 담을 곳이 없는 데이터가 없어요. 내 화면에 다른 데이터(예: 남은 알약 수)가 있으면 컬럼을 추가해야 해요.
 </details>
 
 ### 확인
@@ -222,21 +245,24 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 - [ ] 아래 두 명령이 에러 없이 끝난다
   ```bash
   docker exec -i pill-postgres psql -U pill -d pillcare < design/schema.sql
-  docker exec -i pill-postgres psql -U pill -d pillcare < docs/3-design/seed-example.sql
+  docker exec -i pill-postgres psql -U pill -d pillcare < design/seed.sql
   ```
 - [ ] dbdiagram 그림과 DBeaver ER 다이어그램이 같다
 
 ## 단계 점검: S02 목록 꺼내기 (자료 없이)
 
 ### 문제
-사용자 1이 **2026-12-31(목)**에 S02를 열었어요. 아래 결과가 나오게 조회 방법을 적으세요. 말로 적어도 되고 SQL로 적어도 돼요. 예시 데이터(`seed-example.sql`)가 들어 있는 DB 기준이에요.
+사용자 1이 **2026-12-31(목)**에 S02를 열었어요. 아래 결과가 나오게 조회 방법을 적으세요. 말로 적어도 되고 SQL로 적어도 돼요. 예시 데이터(`design/seed.sql`)가 들어 있는 DB 기준이에요.
 
 ```
  time_of_day |  name   | meal_timing | status
 -------------+---------+-------------+--------
+ 07:30:00    | 위장약  | BEFORE_MEAL | SKIPPED
  08:00:00    | 혈압약  | AFTER_MEAL  | TAKEN
  09:00:00    | 비타민D | ANYTIME     | 아직
- 20:00:00    | 혈압약  | AFTER_MEAL  | 아직
+ 12:30:00    | 위장약  | BEFORE_MEAL | 아직
+ 18:30:00    | 위장약  | BEFORE_MEAL | 아직
+ 21:00:00    | 혈압약  | AFTER_MEAL  | 아직
 ```
 
 ### 시작 틀
@@ -245,6 +271,7 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 - 이어 붙일 테이블: ____ → ____
 - 조건 1 (기간): ____
 - 조건 2 (요일): ____
+- 조건 3 (삭제): ____
 - 상태: ____ 를 ____ JOIN, 없으면 '아직'
 - 정렬: ____
 ```
@@ -260,6 +287,16 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 기록이 없어도 줄이 남는 JOIN이 필요해요. NULL을 '아직'으로 바꾸는 함수도요.
 </details>
 
+<details><summary>혈압약 20:00이 안 나오고 21:00이 나와요</summary>
+
+혈압약은 12/31부터 새 일정(21:00)이에요. 옛 일정의 `end_date`를 보세요.
+</details>
+
+<details><summary>삭제한 것은 어떻게 빼요?</summary>
+
+약·일정·시각은 `deleted_at IS NULL`인 것만. 되돌린 기록도 빼야 하니 LEFT JOIN 조건에 `r.deleted_at IS NULL`을 넣어요(WHERE에 넣으면 기록 없는 줄까지 사라져요).
+</details>
+
 <details><summary>날짜와 시각을 합쳐 기록과 비교하려면?</summary>
 
 `date '2026-12-31' + t.time_of_day` 에 `AT TIME ZONE 'Asia/Seoul'` 을 붙이면 `scheduled_at`과 비교할 수 있어요.
@@ -272,7 +309,8 @@ TS 타입이 컴파일 때 막던 실수를, DB는 저장할 때 한 번 더 막
 - 이어 붙일 테이블: `medication_schedule` → `schedule_time`
 - 조건 1 (기간): `start_date <= 12/31` 이고 `end_date`가 NULL이거나 `>= 12/31`
 - 조건 2 (요일): `weekday`가 NULL(매일)이거나 12/31의 요일(4)
-- 상태: `intake_record`를 LEFT JOIN (같은 스케줄 + 같은 시각), 없으면 '아직'
+- 조건 3 (삭제): 약·일정·시각의 `deleted_at IS NULL` (오늘 화면이라 삭제한 약은 빼요)
+- 상태: `intake_record`를 LEFT JOIN (같은 스케줄 + 같은 시각 + 되돌리지 않은 기록), 없으면 '아직'
 - 정렬: `time_of_day`
 </details>
 
@@ -286,7 +324,9 @@ JOIN medication_schedule s ON s.medication_id = m.id
 JOIN schedule_time t       ON t.schedule_id = s.id
 LEFT JOIN intake_record r  ON r.schedule_id = s.id
                           AND r.scheduled_at = (date '2026-12-31' + t.time_of_day) AT TIME ZONE 'Asia/Seoul'
+                          AND r.deleted_at IS NULL
 WHERE m.user_id = 1
+  AND m.deleted_at IS NULL AND s.deleted_at IS NULL AND t.deleted_at IS NULL
   AND s.start_date <= date '2026-12-31'
   AND (s.end_date IS NULL OR s.end_date >= date '2026-12-31')
   AND (t.weekday IS NULL OR t.weekday = extract(dow FROM date '2026-12-31'))
@@ -303,17 +343,20 @@ ORDER BY t.time_of_day;
 - **`No such container: pill-postgres`**: 컨테이너가 안 떠 있어요. 저장소 루트에서 `docker compose up -d`, 그리고 `docker ps`로 이름 확인.
 - **`password authentication failed` / `database "pillcare" does not exist`**: `.env`의 값과 명령의 `-U`, `-d`가 달라요.
 - **한글이 깨짐**: SQL 파일을 UTF-8로 저장했는지 확인(VS Code 오른쪽 아래 인코딩 표시).
-- **`UNIQUE NULLS NOT DISTINCT` 문법 에러**: PostgreSQL 15 이상 문법이에요. 1단계 compose는 18이라 괜찮아요.
+- **`NULLS NOT DISTINCT` 문법 에러**: PostgreSQL 15 이상 문법이에요. 1단계 compose는 18이라 괜찮아요.
+- **삭제했는데 화면에 계속 보임**: 조회에 `deleted_at IS NULL`을 빠뜨렸어요. 반대로 달력에서 지난 기록이 사라지면 약의 `deleted_at`까지 걸러서 그래요.
 
 ## 체크포인트
-- [ ] `design/erd.dbml`·`erd.png`가 있고, 7개 관계선을 말로 설명할 수 있다
-- [ ] `design/schema.sql`이 내 DB에서 에러 없이 실행되고, 예시 쿼리가 결과를 낸다
+- [ ] 확정 ERD(`design/erd.png`)의 관계선 8개를 말로 설명할 수 있다
+- [ ] `design/schema.sql`이 내 DB에서 에러 없이 실행되고, `design/check.sql`이 화면 숫자(60%, 6줄, 3/7일)를 낸다
+- [ ] DELETE 대신 플래그로 지우는 이유와, 그래서 유니크를 부분 인덱스로 바꾼 이유를 말할 수 있다
 - [ ] `intake_record.user_id`가 중복인데도 둔 이유를 말할 수 있다
 - [ ] 가족 공유를 추가할 때 **어떤 테이블은 안 바뀌는지** 말할 수 있다
-- [ ] 커밋: `docs(design): ERD와 스키마`
+- [ ] 커밋: `docs(design): 매핑 연습과 단계 점검`
 
-## 사용 버전과 링크 (2026-12-18 확인)
-- 예시 SQL은 PostgreSQL 16에서 실행·제약 위반까지 확인했고, 쓴 문법은 18에서도 같아요. DBML은 `@dbml/cli` 13.1.1로 문법 검사(`dbml2sql`)를 통과했어요.
+## 사용 버전과 링크 (2026-12-22 확인)
+- `design/`의 SQL은 PostgreSQL 16에서 실행·제약 위반·부분 유니크까지 확인했고, 쓴 문법은 18에서도 같아요. DBML은 `@dbml/cli` 13.1.1로 문법 검사(`dbml2sql`)를 통과했어요.
+- PostgreSQL 부분 인덱스: https://www.postgresql.org/docs/18/indexes-partial.html
 - PostgreSQL 18 CREATE TABLE: https://www.postgresql.org/docs/18/sql-createtable.html
 - PostgreSQL Identity 컬럼: https://www.postgresql.org/docs/18/ddl-identity-columns.html
 - DBML 문법: https://dbml.dbdiagram.io/docs/
@@ -328,7 +371,7 @@ ORDER BY t.time_of_day;
 ```markdown
 ### ② DB 설계 (ERD)
 - 화면 데이터와 테이블 모양이 다른 이유 (내 말로):
-- 예시 스키마에서 바꾼 것과 이유:
+- 확정 스키마에서 처음엔 이해 안 됐던 것과 이해한 내용:
 - DoseSchedule 저장 방법으로 고른 것과 이유:
 - 단계 점검: S02 목록 꺼내기 (내 답, 처음에 빠뜨린 조건):
 - 막혔던 점과 해결:
