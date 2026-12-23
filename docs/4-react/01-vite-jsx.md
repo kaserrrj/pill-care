@@ -191,16 +191,41 @@ button {
 ### 4. `shared/` 타입 연결 (`@shared`)
 2단계에서 만든 `shared/src`의 타입을 `import ... from '@shared'`로 쓰게 해요. **TS(빨간 줄 검사)** 와 **Vite(실제 실행)** 두 곳에 알려 줘야 해요.
 
-`tsconfig.app.json`의 `compilerOptions` 안, `"jsx": "react-jsx",` 아래에 추가하고 `include`도 바꿔요.
-```jsonc
+`tsconfig.app.json`을 아래로 통째로 바꿔요. 템플릿에서 달라진 곳은 `paths`와 맨 아래 `include` 두 군데예요.
+- `paths`: `'@shared'`라고 쓰면 `../shared/src/index.ts`를 뜻함
+- `include`: shared 파일도 타입 검사 대상에
+```json
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
     "jsx": "react-jsx",
 
     /* shared/ 공용 타입 연결 */
     "paths": {
-      "@shared": ["../shared/src/index.ts"]   // '@shared'라고 쓰면 이 파일을 뜻함
+      "@shared": ["../shared/src/index.ts"]
     },
-  // ...
-  "include": ["src", "../shared/src"]        // shared 파일도 타입 검사 대상에
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "../shared/src"]
+}
 ```
 `vite.config.ts`는 아래로 바꿔요.
 ```ts
