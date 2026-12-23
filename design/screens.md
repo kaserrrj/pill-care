@@ -1,11 +1,11 @@
 # 화면 설계 (2026-12-22 확정, 12-23 처방 묶음 추가)
 
-폰 화면 기준(모바일 우선)이고 웹도 같은 화면을 써요. 그림은 `screens/` 폴더에 있어요. 그림은 12/22 기준이라 처방 묶음은 아래 표와 규칙에만 있어요(묶음 화면은 뒤 단계 과제).
+폰 화면 기준(모바일 우선)이고 웹도 같은 화면을 써요. 그림은 `screens/` 폴더에 있어요.
 
 | 그림 | 들어 있는 화면 |
 |---|---|
-| [screens/screens-1-start-today.png](screens/screens-1-start-today.png) | S01, S01-2, S02 빈 화면, S02 |
-| [screens/screens-2-meds.png](screens/screens-2-meds.png) | S03(+등록 방법 시트), S04, S09, S09-2, S09-3, S10 |
+| [screens/screens-1-start-today.png](screens/screens-1-start-today.png) | S01, S01-2, S02 빈 화면, S02, S02 처방 묶음 펼치기 |
+| [screens/screens-2-meds.png](screens/screens-2-meds.png) | S03 약 목록(처방 묶음 토글), S03 등록 방법 시트, S04, S09, S09-2, S09-3, S10(묶음 이름) |
 | [screens/screens-3-records-settings.png](screens/screens-3-records-settings.png) | S05, S06, S06-2, S07, S11 |
 | [screens/flow.png](screens/flow.png) | 화면 흐름도 (버튼마다 화살표) |
 
