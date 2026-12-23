@@ -34,6 +34,8 @@ flowchart LR
 erDiagram
   app_user ||--|| user_setting : "설정 1줄"
   app_user ||--o{ medication : "가진다"
+  app_user ||--o{ prescription : "처방 묶음"
+  prescription |o--o{ medication : "묶음 (없어도 됨)"
   app_user ||--o{ intake_record : "기록한다"
   app_user ||--o{ share_permission : "주인(owner)"
   app_user ||--o{ share_permission : "보는 사람(viewer)"
@@ -132,6 +134,7 @@ docker exec -i pill-postgres psql -U pill -d pillcare < docs/3-design/query-exam
 ```
     day     | taken | total | rate
 ------------+-------+-------+------
+ 2026-12-21 |     2 |     2 |  100
  2026-12-30 |     3 |     5 |   60
  2026-12-31 |     1 |     2 |   50
 ```
@@ -347,7 +350,7 @@ ORDER BY t.time_of_day;
 - **삭제했는데 화면에 계속 보임**: 조회에 `deleted_at IS NULL`을 빠뜨렸어요. 반대로 달력에서 지난 기록이 사라지면 약의 `deleted_at`까지 걸러서 그래요.
 
 ## 체크포인트
-- [ ] 확정 ERD(`design/erd.png`)의 관계선 8개를 말로 설명할 수 있다
+- [ ] 확정 ERD(`design/erd.png`)의 관계선 10개를 말로 설명할 수 있다
 - [ ] `design/schema.sql`이 내 DB에서 에러 없이 실행되고, `design/check.sql`이 화면 숫자(60%, 6줄, 3/7일)를 낸다
 - [ ] DELETE 대신 플래그로 지우는 이유와, 그래서 유니크를 부분 인덱스로 바꾼 이유를 말할 수 있다
 - [ ] `intake_record.user_id`가 중복인데도 둔 이유를 말할 수 있다

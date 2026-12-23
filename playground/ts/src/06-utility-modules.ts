@@ -14,7 +14,7 @@ const patch: UpdateMedicationInput = { memo: '식후' }; // 전부 선택이라 
 // ── 자주 쓰는 유틸리티 타입 ──
 type MedSummary = Pick<Medication, 'id' | 'name'>; // 골라내기
 type FrozenMed = Readonly<Medication>; // 전부 readonly
-type FullMed = Required<Medication>; // ?가 붙은 itemSeq·strength·memo까지 필수
+type FullMed = Required<Medication>; // ?가 붙은 prescriptionId·itemSeq·strength·memo까지 필수
 type Weekday = 'MON' | 'TUE' | 'WED' | 'THU' | 'FRI' | 'SAT' | 'SUN';
 type CountByDay = Record<Weekday, number>; // 키 7개가 모두 있어야 함
 
@@ -28,7 +28,13 @@ function create(i: CreateMedicationInput, id: number): FrozenMed {
 const saved = create(input, 1);
 // saved.name = '다른 약';  // ❌ Readonly
 
-const full: FullMed = { ...saved, itemSeq: saved.itemSeq ?? '', strength: saved.strength ?? '', memo: saved.memo ?? '' };
+const full: FullMed = {
+  ...saved,
+  prescriptionId: saved.prescriptionId ?? 0,
+  itemSeq: saved.itemSeq ?? '',
+  strength: saved.strength ?? '',
+  memo: saved.memo ?? '',
+};
 
 // ReturnType / Parameters: 함수에서 타입 뽑기
 type Created = ReturnType<typeof create>; // Readonly<Medication>

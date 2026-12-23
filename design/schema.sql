@@ -1,4 +1,4 @@
--- 약 복용 앱 테이블 설계 (화면 기준, 2026-12-22 확정)
+-- 약 복용 앱 테이블 설계 (화면 기준, 2026-12-22 확정, 12-23 처방 묶음 추가)
 -- 실행: docker exec -i pill-postgres psql -U pill -d pillcare < design/schema.sql
 -- 공통 6컬럼과 change_history는 백엔드 공통 코드가 채워요 (6단계: JPA Auditing + 엔티티 리스너)
 -- 삭제 규칙: DELETE 안 씀. 모든 테이블은 deleted_at·deleted_by를 채우는 플래그 삭제
@@ -9,7 +9,7 @@
 -- 동작 규칙(테이블 밖, 백엔드·앱에서): 체크한 기록이 있는 날 일정을 고치면 새 일정은 내일부터 / 로컬 모드는 앱을 열 때 밀린 놓침을 채움
 -- 맨 위 DROP은 다시 실행하기 쉽게 넣은 실습용이에요 (데이터가 지워져요)
 DROP TABLE IF EXISTS change_history, intake_record, schedule_time, medication_schedule,
-  medication, share_permission, user_setting, app_user CASCADE;
+  medication, prescription, share_permission, user_setting, app_user CASCADE;
 
 -- 사용자: 로그인 정보만 (S01, S01-2)
 CREATE TABLE app_user (
@@ -62,10 +62,27 @@ CREATE TABLE share_permission (
 -- 같은 사람에게 두 번 공유 안 됨 (삭제된 줄은 빼고 검사)
 CREATE UNIQUE INDEX uq_share ON share_permission (owner_user_id, viewer_user_id) WHERE deleted_at IS NULL;
 
+-- 처방 묶음 (S03 묶음 목록, S10 약봉투 등록, 2026-12-23 추가): 감기·위염처럼 한 번에 받은 약들을 묶음
+-- 묶음 없이 약만 등록해도 돼요 (medication.prescription_id가 NULL)
+CREATE TABLE prescription (
+  id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,  -- 묶음 ID
+  user_id       bigint NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,  -- 누구의 처방인지
+  name          varchar(100) NOT NULL,               -- 묶음 이름 '감기', '위염'
+  hospital      varchar(100),                        -- 병원·약국 이름 (선택)
+  prescribed_on date,                                -- 처방일 (선택)
+  created_at    timestamptz NOT NULL DEFAULT now(),   -- 입력 시각
+  created_by    bigint,                              -- 입력한 사용자 ID (배치·시스템이면 NULL)
+  updated_at    timestamptz NOT NULL DEFAULT now(),   -- 수정 시각 (백엔드 공통 코드가 넣음)
+  updated_by    bigint,                              -- 수정한 사용자 ID
+  deleted_at    timestamptz,                         -- 삭제 시각 (NULL이면 살아 있음, 삭제는 이 값만 채움)
+  deleted_by    bigint                               -- 삭제한 사용자 ID
+);
+
 -- 약 (S03, S04, S10)
 CREATE TABLE medication (
   id         bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,  -- 약 ID
   user_id    bigint NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,  -- 누구의 약인지
+  prescription_id bigint REFERENCES prescription(id) ON DELETE CASCADE,  -- 처방 묶음 (묶음 없으면 NULL)
   name       varchar(200) NOT NULL,     -- 약 이름
   item_seq   varchar(20),                -- 식약처 품목기준코드: 검색으로 골랐을 때만. DUR 확인에 씀
   strength   varchar(30),                -- 함량 '5mg', '25mcg' (단위가 여러 가지라 글자로)
@@ -138,9 +155,11 @@ CREATE UNIQUE INDEX uq_intake_dose ON intake_record (schedule_id, scheduled_at) 
 CREATE INDEX idx_intake_user_time ON intake_record (user_id, scheduled_at);
 -- 인덱스: 약 목록을 사용자별로 조회해서
 CREATE INDEX idx_med_user ON medication (user_id) WHERE deleted_at IS NULL;
+-- 인덱스: 묶음 아래 약들을 꺼낼 때 (묶음째 먹음·기간 연장)
+CREATE INDEX idx_med_prescription ON medication (prescription_id) WHERE deleted_at IS NULL;
 
 -- ─────────────────────────────────────────────
--- 변경 이력: 위 7개 테이블의 입력·수정·삭제를 백엔드 공통 코드가 한 줄씩 남겨요 (트리거 안 씀)
+-- 변경 이력: 위 8개 테이블의 입력·수정·삭제를 백엔드 공통 코드가 한 줄씩 남겨요 (트리거 안 씀)
 -- (예: S06-2에서 지난 기록을 고치면 고치기 전·후 값이 여기 남음)
 -- ─────────────────────────────────────────────
 CREATE TABLE change_history (
@@ -183,6 +202,13 @@ COMMENT ON COLUMN share_permission.owner_user_id  IS '기록 주인 사용자 ID
 COMMENT ON COLUMN share_permission.viewer_user_id IS '기록을 볼 수 있는 사용자 ID';
 COMMENT ON COLUMN share_permission.role           IS '권한 (VIEW 보기 / EDIT 고치기)';
 
+COMMENT ON TABLE  prescription               IS '처방 묶음 (감기·위염처럼 한 번에 받은 약들)';
+COMMENT ON COLUMN prescription.id            IS '묶음 ID';
+COMMENT ON COLUMN prescription.user_id       IS '사용자 ID';
+COMMENT ON COLUMN prescription.name          IS '묶음 이름';
+COMMENT ON COLUMN prescription.hospital      IS '병원·약국 이름';
+COMMENT ON COLUMN prescription.prescribed_on IS '처방일';
+
 COMMENT ON TABLE  medication            IS '약';
 COMMENT ON COLUMN medication.id         IS '약 ID';
 COMMENT ON COLUMN medication.user_id    IS '사용자 ID';
@@ -190,6 +216,7 @@ COMMENT ON COLUMN medication.name       IS '약 이름';
 COMMENT ON COLUMN medication.item_seq   IS '식약처 품목기준코드 (검색·사진으로 골랐을 때, DUR 확인용)';
 COMMENT ON COLUMN medication.strength   IS '함량 (예: 5mg, 25mcg)';
 COMMENT ON COLUMN medication.memo       IS '메모';
+COMMENT ON COLUMN medication.prescription_id IS '처방 묶음 ID (묶음 없으면 NULL)';
 
 COMMENT ON TABLE  medication_schedule               IS '복용 일정 (고치면 기존 줄은 어제로 끝내고 새 줄 추가)';
 COMMENT ON COLUMN medication_schedule.id            IS '일정 ID';
@@ -215,7 +242,7 @@ COMMENT ON COLUMN intake_record.scheduled_at IS '먹어야 했던 시각';
 COMMENT ON COLUMN intake_record.status       IS '상태 (TAKEN 먹음 / SKIPPED 건너뜀 / MISSED 놓침)';
 COMMENT ON COLUMN intake_record.taken_at     IS '실제 먹은 시각 (먹음일 때만)';
 
--- 공통 컬럼 6개 (7개 테이블 모두)
+-- 공통 컬럼 6개 (8개 테이블 모두)
 COMMENT ON COLUMN app_user.created_at IS '입력 시각';
 COMMENT ON COLUMN app_user.created_by IS '입력한 사용자 ID';
 COMMENT ON COLUMN app_user.updated_at IS '수정 시각';
@@ -234,6 +261,12 @@ COMMENT ON COLUMN share_permission.updated_at IS '수정 시각';
 COMMENT ON COLUMN share_permission.updated_by IS '수정한 사용자 ID';
 COMMENT ON COLUMN share_permission.deleted_at IS '삭제 시각 (NULL이면 살아 있음)';
 COMMENT ON COLUMN share_permission.deleted_by IS '삭제한 사용자 ID';
+COMMENT ON COLUMN prescription.created_at IS '입력 시각';
+COMMENT ON COLUMN prescription.created_by IS '입력한 사용자 ID';
+COMMENT ON COLUMN prescription.updated_at IS '수정 시각';
+COMMENT ON COLUMN prescription.updated_by IS '수정한 사용자 ID';
+COMMENT ON COLUMN prescription.deleted_at IS '삭제 시각 (NULL이면 살아 있음)';
+COMMENT ON COLUMN prescription.deleted_by IS '삭제한 사용자 ID';
 COMMENT ON COLUMN medication.created_at IS '입력 시각';
 COMMENT ON COLUMN medication.created_by IS '입력한 사용자 ID';
 COMMENT ON COLUMN medication.updated_at IS '수정 시각';

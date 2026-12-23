@@ -6,7 +6,10 @@ INSERT INTO user_setting (user_id, created_by) VALUES (1, 1);
 INSERT INTO app_user (email, password_hash, nickname) VALUES ('daughter@example.com', '$2a$10$examplehash', '딸');
 INSERT INTO user_setting (user_id, created_by) VALUES (2, 2);
 INSERT INTO share_permission (owner_user_id, viewer_user_id, role, created_by) VALUES (1, 2, 'VIEW', 1);
-INSERT INTO medication (user_id, name, strength, created_by) VALUES (1, '혈압약', '5mg', 1), (1, '위장약', NULL, 1), (1, '비타민D', '25mcg', 1);
+-- 처방 묶음 (12/23 추가): 위장약은 '위염' 묶음, 혈압약·비타민D는 묶음 없이
+INSERT INTO prescription (user_id, name, hospital, prescribed_on, created_by) VALUES (1, '위염', '○○내과', '2026-12-29', 1);
+INSERT INTO medication (user_id, prescription_id, name, strength, created_by) VALUES
+  (1, NULL, '혈압약', '5mg', 1), (1, 1, '위장약', NULL, 1), (1, NULL, '비타민D', '25mcg', 1);
 INSERT INTO medication_schedule (medication_id, kind, meal_timing, start_date, end_date, created_by) VALUES
   (1, 'DAILY',  'AFTER_MEAL',  '2026-12-28', '2027-03-27', 1),  -- 3개월
   (2, 'DAILY',  'BEFORE_MEAL', '2026-12-29', '2027-01-04', 1),  -- 7일분
@@ -47,3 +50,17 @@ INSERT INTO intake_record (user_id, schedule_id, scheduled_at, status, taken_at,
 INSERT INTO intake_record (user_id, schedule_id, scheduled_at, status, taken_at, created_by) VALUES
   (1, 2, '2026-12-31 07:30+09', 'SKIPPED', NULL,                  1),
   (1, 4, '2026-12-31 08:00+09', 'TAKEN',   '2026-12-31 08:05+09', 1);
+
+-- 처방 묶음 예 (S03 복용 끝남): 12/20 감기로 3일분, 약 2개가 같은 시각에 → 오늘 화면에서 "08:00 감기 (2개)"로 묶임
+INSERT INTO prescription (user_id, name, hospital, prescribed_on, created_by) VALUES (1, '감기', '△△이비인후과', '2026-12-20', 1);  -- 묶음 2
+INSERT INTO medication (user_id, prescription_id, name, created_by) VALUES (1, 2, '콧물약', 1), (1, 2, '기침약', 1);       -- 약 5, 6
+INSERT INTO medication_schedule (medication_id, kind, meal_timing, start_date, end_date, created_by) VALUES
+  (5, 'DAILY', 'AFTER_MEAL', '2026-12-20', '2026-12-22', 1),   -- 일정 5
+  (6, 'DAILY', 'AFTER_MEAL', '2026-12-20', '2026-12-22', 1);   -- 일정 6
+INSERT INTO schedule_time (schedule_id, weekday, time_of_day, created_by) VALUES
+  (5, NULL, '08:00', 1), (5, NULL, '13:00', 1), (5, NULL, '19:00', 1),
+  (6, NULL, '08:00', 1), (6, NULL, '13:00', 1), (6, NULL, '19:00', 1);
+-- 12/21 08:00 감기 묶음을 한 번에 "먹음" (POST /api/intakes/batch → 약마다 한 줄씩)
+INSERT INTO intake_record (user_id, schedule_id, scheduled_at, status, taken_at, created_by) VALUES
+  (1, 5, '2026-12-21 08:00+09', 'TAKEN', '2026-12-21 08:10+09', 1),
+  (1, 6, '2026-12-21 08:00+09', 'TAKEN', '2026-12-21 08:10+09', 1);

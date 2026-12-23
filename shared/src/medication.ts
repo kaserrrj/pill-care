@@ -3,6 +3,7 @@
 export interface Medication {
   id: number;
   userId: number; // 누구의 약인지 (가족 공유 대비, 처음부터 넣어 둠)
+  prescriptionId?: number; // 처방 묶음 ID (12/23 추가, 묶음 없이 등록한 약은 없음)
   name: string;
   itemSeq?: string; // 식약처 품목기준코드: 검색·사진으로 고른 약만 있음 (병용 주의 확인용)
   strength?: string; // 함량 '5mg', '25mcg' (단위가 여러 가지라 글자, 모르면 비움)

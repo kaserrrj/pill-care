@@ -2,3 +2,4 @@
 export * from './medication.ts';
 export * from './schedule.ts';
 export * from './intake.ts';
+export * from './prescription.ts';
