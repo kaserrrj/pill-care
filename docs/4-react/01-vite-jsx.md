@@ -332,6 +332,10 @@ JSX가 정말 "객체를 만드는 식"인지 직접 확인해요.
 import { createElement } from 'react';
 
 // 1. JSX로 만든 것과 createElement로 만든 것은 같은 모양의 객체
+// createElement(태그 또는 컴포넌트, props, 안에 들어갈 내용)
+//   → 화면이 아니라 { type, props } "화면 설명 객체"를 돌려줌. React가 이걸 보고 진짜 DOM을 만듦
+// JSX는 빌드할 때 이런 함수 호출로 바뀌어요(요즘은 jsx() 함수, 하는 일은 같음)
+// 실무에서는 거의 안 써요. 화면은 JSX로 쓰고, 여기서는 "JSX = 함수 호출 = 객체" 확인용
 const byJsx = <h2 className="title">오늘 복용</h2>;
 const byCall = createElement('h2', { className: 'title' }, '오늘 복용');
 console.log('1. JSX 결과:', byJsx);
