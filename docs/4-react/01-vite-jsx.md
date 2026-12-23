@@ -120,12 +120,13 @@ flowchart TB
 ```bash
 cd /c/dev/pill-care        # 저장소 루트 (MSYS2 터미널 기준 경로)
 rm frontend/.gitkeep
-npm create vite@latest frontend -- --template react-ts --no-immediate
+npm create vite@latest frontend -- --template react-ts --no-immediate --no-eslint --no-devtools
 cd frontend
 npm install
 npm run dev
 ```
 - `--template react-ts`: React + TypeScript 템플릿. `--no-immediate`: 설치·실행을 묻지 않고 파일만 만들기.
+- `--no-eslint`: 린터는 Oxlint(기본). `--no-devtools`: Vite DevTools는 안 넣음. 옵션 없이 실행하면 중간에 `Which linter to use?`·`Add Vite DevTools?`를 물어요. 그때는 각각 **Oxlint**, **No**를 고르면 같아요(ESLint를 고르면 TypeScript가 6으로 묶여요).
 - `npm create vite@latest frontend -- ...`의 `--`: 그 뒤 옵션을 npm이 아니라 create-vite에게 넘기라는 표시예요.
 - 터미널에 `Local: http://localhost:5173/`이 나오면 Ctrl+클릭. Vite·React 로고와 Count 버튼이 보이면 성공이에요.
 - **개발 서버 터미널은 켜 둔 채로**, 다른 명령은 VS Code 터미널 옆 `+`로 새 터미널을 열어서 쳐요.
