@@ -120,12 +120,13 @@ flowchart TB
 ```bash
 cd /c/dev/pill-care        # 저장소 루트 (MSYS2 터미널 기준 경로)
 rm frontend/.gitkeep
-npm create vite@latest frontend -- --template react-ts --no-immediate
+npm create vite@latest frontend -- --template react-ts --no-immediate --no-eslint --no-devtools
 cd frontend
 npm install
 npm run dev
 ```
 - `--template react-ts`: React + TypeScript 템플릿. `--no-immediate`: 설치·실행을 묻지 않고 파일만 만들기.
+- `--no-eslint`: 린터는 Oxlint(기본). `--no-devtools`: Vite DevTools는 안 넣음. 옵션 없이 실행하면 중간에 `Which linter to use?`·`Add Vite DevTools?`를 물어요. 그때는 각각 **Oxlint**, **No**를 고르면 같아요(ESLint를 고르면 TypeScript가 6으로 묶여요).
 - `npm create vite@latest frontend -- ...`의 `--`: 그 뒤 옵션을 npm이 아니라 create-vite에게 넘기라는 표시예요.
 - 터미널에 `Local: http://localhost:5173/`이 나오면 Ctrl+클릭. Vite·React 로고와 Count 버튼이 보이면 성공이에요.
 - **개발 서버 터미널은 켜 둔 채로**, 다른 명령은 VS Code 터미널 옆 `+`로 새 터미널을 열어서 쳐요.
@@ -190,16 +191,41 @@ button {
 ### 4. `shared/` 타입 연결 (`@shared`)
 2단계에서 만든 `shared/src`의 타입을 `import ... from '@shared'`로 쓰게 해요. **TS(빨간 줄 검사)** 와 **Vite(실제 실행)** 두 곳에 알려 줘야 해요.
 
-`tsconfig.app.json`의 `compilerOptions` 안, `"jsx": "react-jsx",` 아래에 추가하고 `include`도 바꿔요.
-```jsonc
+`tsconfig.app.json`을 아래로 통째로 바꿔요. 템플릿에서 달라진 곳은 `paths`와 맨 아래 `include` 두 군데예요.
+- `paths`: `'@shared'`라고 쓰면 `../shared/src/index.ts`를 뜻함
+- `include`: shared 파일도 타입 검사 대상에
+```json
+{
+  "compilerOptions": {
+    "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.app.tsbuildinfo",
+    "target": "es2023",
+    "lib": ["ES2023", "DOM"],
+    "module": "esnext",
+    "types": ["vite/client"],
+    "allowArbitraryExtensions": true,
+    "skipLibCheck": true,
+
+    /* Bundler mode */
+    "moduleResolution": "bundler",
+    "allowImportingTsExtensions": true,
+    "verbatimModuleSyntax": true,
+    "moduleDetection": "force",
+    "noEmit": true,
     "jsx": "react-jsx",
 
     /* shared/ 공용 타입 연결 */
     "paths": {
-      "@shared": ["../shared/src/index.ts"]   // '@shared'라고 쓰면 이 파일을 뜻함
+      "@shared": ["../shared/src/index.ts"]
     },
-  // ...
-  "include": ["src", "../shared/src"]        // shared 파일도 타입 검사 대상에
+
+    /* Linting */
+    "noUnusedLocals": true,
+    "noUnusedParameters": true,
+    "erasableSyntaxOnly": true,
+    "noFallthroughCasesInSwitch": true
+  },
+  "include": ["src", "../shared/src"]
+}
 ```
 `vite.config.ts`는 아래로 바꿔요.
 ```ts

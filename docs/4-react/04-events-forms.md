@@ -5,7 +5,7 @@
 - 이벤트 전파(버블링)와 `stopPropagation`, `preventDefault`를 쓸 수 있다
 - **제어 컴포넌트**(value + onChange)로 입력값을 state에 두고, 검사·제출할 수 있다
 - 자식(폼)이 부모에게 **콜백 props**로 결과를 알리는 구조를 만들 수 있다
-- 결과물: **약 등록 폼** `MedicationForm`
+- 결과물: **약 등록 폼** `MedicationForm` (약 + 먹을 시각·한 번에 몇 정을 한 번에 받음)
 
 ## 건너뛰기 체크
 1. `onClick={save()}`와 `onClick={save}`와 `onClick={() => save(id)}`는 각각 언제 실행될까?
@@ -60,7 +60,7 @@ flowchart LR
 폼에서 가장 흔한 실수는 **state를 너무 많이 두는 것**이에요.
 | 이 값 | state로? | 이유 |
 |---|---|---|
-| 입력값 `name`, `strength`, `memo` | ✅ | 사용자가 바꾸는 원본 |
+| 입력값 `name`, `strength`, `doseQty`, `times`, `mealTiming`, `memo` | ✅ | 사용자가 바꾸는 원본 |
 | 제출 시도 여부 `submitted` | ✅ | 사용자의 행동 기록, 다른 데서 계산 불가 |
 | 에러 메시지 `errors` | ❌ **계산** | 입력값만 있으면 `validate(values)`로 언제든 나옴 |
 | 제출 가능 여부 `hasError` | ❌ **계산** | `errors`에서 나옴 |
@@ -86,32 +86,66 @@ flowchart LR
 | `<input type="checkbox">` | `e.target.checked` | `value`가 아니라 `checked={...}`로 제어 |
 | `<select>` | `e.target.value` | `<select value={...}>`로 제어 |
 
-입력값은 항상 문자열이고 빈칸은 `''`예요. 그래서 폼 전용 타입 `FormValues`(전부 string)를 두고, **제출할 때** 공백을 정리하고 빈칸은 필드째 빼서 `CreateMedicationInput`(2단계 ⑥에서 만든 타입, 필수는 `name` 하나)을 만들어요. 화면용 모양과 API용 모양을 나누는 거예요(3단계 "화면 데이터와 테이블 모양이 다른 이유"와 같은 생각).
+입력값은 항상 문자열이고 빈칸은 `''`예요. 그래서 폼 전용 타입 `FormValues`(몇 정·시각도 문자열로)를 두고, **제출할 때** 정리해서 API가 받는 모양으로 바꿔요. 화면용 모양과 API용 모양을 나누는 거예요(3단계 "화면 데이터와 테이블 모양이 다른 이유"와 같은 생각).
+
+| 폼 칸 (문자열) | 제출할 때 | 보내는 값 |
+|---|---|---|
+| 이름·함량·메모 | 공백 정리, 빈칸은 필드째 뺌 | `medication`: `CreateMedicationInput` (2단계 ⑥, 필수는 `name` 하나) |
+| 한 번에 몇 정 `'2'` | `Number()` | `schedule.doseQty`: `2` |
+| 먹을 시각 `'20:00, 08:00'` | 쉼표로 나눠 정렬 | `schedule.times`: `['08:00', '20:00']` |
+| 식사 | 그대로 | `schedule.mealTiming` |
+
+약만 저장하면 "언제 먹는지"가 없어서 오늘 화면에 안 나와요. 그래서 설계(`design/api.md`)의 `POST /api/medications`처럼 **약과 일정을 한 번에** 보내요. 일정은 우선 "매일 이 시각들"만 받고, 요일마다·N시간마다는 6단계에서 화면을 붙여요.
 
 ## 따라치기
 
-### 1. 약 등록 폼 `src/components/MedicationForm.tsx`
+### 1. 보내는 모양 `src/domain/newMedication.ts`
+```ts
+// 약 등록 때 한 번에 보내는 값 = POST /api/medications 요청 모양 (약 + 먹는 일정)
+import type { CreateMedicationInput, MealTiming } from '@shared';
+
+export interface NewMedication {
+  medication: CreateMedicationInput;
+  // 지금은 "매일 이 시각들"만 받아요. 요일마다·N시간마다는 6단계 화면에서
+  schedule: { times: string[]; doseQty: number; mealTiming: MealTiming };
+}
+```
+
+### 2. 약 등록 폼 `src/components/MedicationForm.tsx`
 ```tsx
-// 모듈 ④ 약 등록 폼 (제어 컴포넌트 방식)
+// 모듈 ④ 약 등록 폼 (제어 컴포넌트 방식): 약 + 먹는 일정을 한 번에 받아요
 import { useState, type FormEvent } from 'react';
-import { MAX_NAME_LENGTH, type CreateMedicationInput } from '@shared';
+import { MAX_NAME_LENGTH, type MealTiming } from '@shared';
+import type { NewMedication } from '../domain/newMedication.ts';
 
 interface MedicationFormProps {
-  // 부모에게 "등록 버튼 눌렸어요 + 입력값"을 알리는 콜백 props
-  onSubmit: (input: CreateMedicationInput) => void;
+  // 부모에게 "등록 버튼 눌렸어요 + 입력값(약 + 일정)"을 알리는 콜백 props
+  onSubmit: (input: NewMedication) => void;
 }
 
 // 입력창 값은 항상 문자열. 비어 있으면 ''로 들고 있다가 제출할 때 정리해요
 interface FormValues {
   name: string;
   strength: string; // 함량 '500mg' (선택)
+  doseQty: string; // 한 번에 몇 정 (숫자 칸도 값은 문자열)
+  times: string; // 먹을 시각들 '08:00, 20:00'
+  mealTiming: MealTiming;
   memo: string;
 }
 
-const EMPTY: FormValues = { name: '', strength: '', memo: '' };
+const EMPTY: FormValues = { name: '', strength: '', doseQty: '1', times: '', mealTiming: 'AFTER_MEAL', memo: '' };
 
 // 함량 = 숫자 + 단위. 예) 500mg, 0.5mg, 25mcg, 5mL, 1000IU
 const STRENGTH_PATTERN = /^\d+(\.\d+)?\s?(mg|mcg|g|mL|IU)$/;
+const TIME_PATTERN = /^([01]\d|2[0-3]):[0-5]\d$/; // 00:00 ~ 23:59
+
+// '08:00, 20:00' → ['08:00', '20:00'] (빈칸은 버림)
+function parseTimes(text: string): string[] {
+  return text
+    .split(',')
+    .map((t) => t.trim())
+    .filter((t) => t !== '');
+}
 
 // 검사 함수는 컴포넌트 바깥의 순수 함수로: 값 → 에러 메시지 목록
 function validate(v: FormValues): Partial<Record<keyof FormValues, string>> {
@@ -122,6 +156,11 @@ function validate(v: FormValues): Partial<Record<keyof FormValues, string>> {
   const strength = v.strength.trim();
   // 함량은 선택: 비어 있으면 통과, 적었으면 모양 검사
   if (strength !== '' && !STRENGTH_PATTERN.test(strength)) errors.strength = '함량은 500mg처럼 숫자+단위 (mg, mcg, g, mL, IU)';
+  const qty = Number(v.doseQty); // Number('')는 0이라 아래에서 걸러져요
+  if (!(qty > 0) || !Number.isInteger(qty * 2)) errors.doseQty = '0.5 단위 숫자 (예: 1, 0.5, 2)';
+  const times = parseTimes(v.times);
+  if (times.length === 0) errors.times = '먹을 시각을 하나 이상 (예: 08:00, 20:00)';
+  else if (!times.every((t) => TIME_PATTERN.test(t))) errors.times = '시각은 08:00처럼 HH:mm';
   return errors;
 }
 
@@ -134,7 +173,7 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
   const hasError = Object.keys(errors).length > 0;
 
   // 입력창 하나에 핸들러 하나씩 만들지 않고, name 속성으로 어느 칸인지 구분
-  function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement>) {
+  function handleChange(e: React.ChangeEvent<HTMLInputElement | HTMLTextAreaElement | HTMLSelectElement>) {
     const { name, value } = e.target;
     setValues((prev) => ({ ...prev, [name]: value }));
   }
@@ -144,9 +183,16 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
     setSubmitted(true);
     if (hasError) return;
     onSubmit({
-      name: values.name.trim(),
-      ...(values.strength.trim() && { strength: values.strength.trim() }), // 빈 칸은 아예 안 보냄
-      ...(values.memo.trim() && { memo: values.memo.trim() }),
+      medication: {
+        name: values.name.trim(),
+        ...(values.strength.trim() && { strength: values.strength.trim() }), // 빈 칸은 아예 안 보냄
+        ...(values.memo.trim() && { memo: values.memo.trim() }),
+      },
+      schedule: {
+        times: [...new Set(parseTimes(values.times))].sort(), // 중복 빼고 시각 순
+        doseQty: Number(values.doseQty), // 제출할 때 숫자로
+        mealTiming: values.mealTiming,
+      },
     });
     setValues(EMPTY); // 등록 후 비우기
     setSubmitted(false);
@@ -166,6 +212,24 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
         {submitted && errors.strength && <p className="error">{errors.strength}</p>}
       </div>
       <div>
+        <label htmlFor="doseQty">한 번에 몇 정</label>
+        <input id="doseQty" name="doseQty" type="number" step="0.5" min="0.5" value={values.doseQty} onChange={handleChange} />
+        {submitted && errors.doseQty && <p className="error">{errors.doseQty}</p>}
+      </div>
+      <div>
+        <label htmlFor="times">먹을 시각 (매일)</label>
+        <input id="times" name="times" placeholder="08:00, 20:00" value={values.times} onChange={handleChange} />
+        {submitted && errors.times && <p className="error">{errors.times}</p>}
+      </div>
+      <div>
+        <label htmlFor="mealTiming">식사</label>
+        <select id="mealTiming" name="mealTiming" value={values.mealTiming} onChange={handleChange}>
+          <option value="BEFORE_MEAL">식전</option>
+          <option value="AFTER_MEAL">식후</option>
+          <option value="ANYTIME">아무때나</option>
+        </select>
+      </div>
+      <div>
         <label htmlFor="memo">메모</label>
         <textarea id="memo" name="memo" value={values.memo} onChange={handleChange} />
       </div>
@@ -178,17 +242,20 @@ export function MedicationForm({ onSubmit }: MedicationFormProps) {
 - `[name]: value`: **계산된 속성 이름**(JS). `name`이 `'strength'`면 `{ ...prev, strength: value }`가 돼요. 입력칸의 `name` 속성과 `FormValues`의 키 이름을 맞춰 둔 덕분이에요.
 - `Partial<Record<keyof FormValues, string>>`: "FormValues의 키마다 에러 문자열이 **있을 수도**" (2단계 ⑥ 유틸리티 타입).
 - `...(조건 && { memo })`: 조건이 거짓이면 `...''`(아무것도 안 펼침), 참이면 memo 필드를 추가해요. `memo?: string`이라 빈 문자열 대신 **필드 자체를 빼는** 게 타입 의도에 맞아요.
+- `Number(values.doseQty)`: 숫자 칸도 값은 문자열이라 제출할 때 숫자로 바꿔요. `Number('')`는 `0`이라 `qty > 0` 검사에 걸려요. `Number.isInteger(qty * 2)`는 "0.5 단위"(반 정까지)만 통과시켜요.
+- `parseTimes`·`TIME_PATTERN`: `'08:00, 20:00'`을 쉼표로 나눠 시각마다 `HH:mm` 모양인지 봐요. `new Set`으로 같은 시각을 빼고 `.sort()`로 시각 순으로 맞춰요(`'08:00'`처럼 두 자리라 글자 순 = 시각 순).
+- `<select>`도 `value` + `onChange`로 제어해요. 그래서 `handleChange`의 이벤트 타입에 `HTMLSelectElement`가 들어가요.
 - `STRENGTH_PATTERN`: 정규식으로 "숫자(소수 가능) + 단위" 모양만 통과시켜요. `500mg`, `0.5mg`, `25 mcg`는 통과, `1000`, `오백`은 에러. 함량은 선택이라 **비어 있으면 검사하지 않아요.**
 - 이름 길이는 `MAX_NAME_LENGTH`(200, DB 컬럼 `varchar(200)`과 같은 값)로 검사해요. 상수를 `shared`에 두어 화면과 백엔드가 같은 숫자를 써요.
 - `noValidate`: 브라우저 기본 검사 말풍선을 끄고 우리 검사만 써요.
 - `<button type="submit">`: 폼 안의 버튼은 기본이 submit이지만 명시해 두면 읽기 쉬워요. 폼 안에 **제출이 아닌** 버튼을 두려면 `type="button"`을 꼭 적어요.
 
-### 2. 연습장 `src/lab/04-events.tsx`
+### 3. 연습장 `src/lab/04-events.tsx`
 ```tsx
 // 모듈 ④ 이벤트 연습장
 import { useState, type MouseEvent } from 'react';
-import type { CreateMedicationInput } from '@shared';
 import { MedicationForm } from '../components/MedicationForm.tsx';
+import type { NewMedication } from '../domain/newMedication.ts';
 
 // ── 1. 이벤트 전파(버블링): 안쪽 → 바깥쪽 순서로 올라가요 ──
 function BubblingDemo() {
@@ -222,7 +289,7 @@ function PassVsCall() {
 }
 
 export function EventsLab() {
-  const [registered, setRegistered] = useState<CreateMedicationInput[]>([]);
+  const [registered, setRegistered] = useState<NewMedication[]>([]);
   return (
     <section>
       <h1>이벤트와 폼</h1>
@@ -264,20 +331,29 @@ label {
 | 한 것 | 결과 |
 |---|---|
 | `삭제` 클릭 | 콘솔 `1. 삭제 버튼 클릭`, `2. 전파 멈춤` (3번은 안 찍힘) |
-| 아무것도 안 쓰고 `등록` | 이름 밑에 `약 이름을 입력하세요` (함량은 선택이라 에러 없음) |
+| 아무것도 안 쓰고 `등록` | 이름 밑에 `약 이름을 입력하세요`, 시각 밑에 `먹을 시각을 하나 이상 (예: 08:00, 20:00)` (함량은 선택이라 에러 없음) |
 | 이름 `오메가3`, 함량 `1000` | 함량 밑에 `함량은 500mg처럼 숫자+단위 (mg, mcg, g, mL, IU)` (입력하는 즉시 바뀜) |
-| 함량 `1000mg`, 메모 `아침` → `등록` | 폼이 비워지고 아래에 JSON 표시 |
-| 이름 `비타민C`만 → `등록` | JSON에 `{ "name": "비타민C" }` (빈 함량·메모는 필드가 없음) |
+| 몇 정 `0.3`, 시각 `8시` | `0.5 단위 숫자 (예: 1, 0.5, 2)`, `시각은 08:00처럼 HH:mm` |
+| 함량 `1000mg`, 몇 정 `2`, 시각 `20:00, 08:00`, 메모 `아침` → `등록` | 폼이 비워지고 아래에 JSON 표시 |
+| 이름 `비타민C`, 시각 `09:00`만 → `등록` | JSON의 `medication`이 `{ "name": "비타민C" }` (빈 함량·메모는 필드가 없음) |
 ```json
 [
   {
-    "name": "오메가3",
-    "strength": "1000mg",
-    "memo": "아침"
+    "medication": {
+      "name": "오메가3",
+      "strength": "1000mg",
+      "memo": "아침"
+    },
+    "schedule": {
+      "times": ["08:00", "20:00"],
+      "doseQty": 2,
+      "mealTiming": "AFTER_MEAL"
+    }
   }
 ]
 ```
-빈칸으로 둔 필드는 `""`가 아니라 **아예 없는** 걸 확인해요. `strength?: string`이라 "모름"은 빈 문자열 대신 필드를 빼는 게 타입 의도에 맞아요.
+(화면의 JSON은 배열을 줄마다 펼쳐 보여 줘요. 위는 줄여 적은 것)
+빈칸으로 둔 필드는 `""`가 아니라 **아예 없는** 걸 확인해요. `strength?: string`이라 "모름"은 빈 문자열 대신 필드를 빼는 게 타입 의도에 맞아요. `doseQty`는 따옴표 없는 **숫자**, `times`는 시각 순으로 정렬돼 있어요.
 
 ```mermaid
 sequenceDiagram
@@ -287,7 +363,7 @@ sequenceDiagram
   U->>F: 입력 (onChange마다 setValues)
   U->>F: 등록 클릭 → onSubmit 이벤트
   F->>F: preventDefault, validate
-  F->>L: props.onSubmit({ name, strength, memo })
+  F->>L: props.onSubmit({ medication, schedule })
   L->>L: setRegistered([...prev, input])
   Note over L: 부모 다시 렌더링 → JSON 갱신
   F->>F: setValues(EMPTY) → 폼 비움
@@ -396,7 +472,7 @@ export function Task04() {
 ```
 
 ### 과제 1. 식전·식후 고르기 (20분)
-**상황**: 식전/식후를 고르는 칸을 만들어요. 값은 부모(`Task04`)가 들고 있어요(제어 컴포넌트).
+**상황**: 폼 안의 식사 칸처럼 식전/식후를 고르는 칸을, 다른 화면에서도 쓰게 **따로 떼어** 만들어요. 값은 부모(`Task04`)가 들고 있어요(제어 컴포넌트).
 
 | 한 것 | 아래 글자 |
 |---|---|
