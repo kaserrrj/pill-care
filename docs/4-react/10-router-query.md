@@ -118,7 +118,8 @@ npm install react-router@8 @tanstack/react-query@5
 // 모듈 ⑩ 서버 데이터는 TanStack Query로: "무엇을(queryKey) 어떻게 가져오나(queryFn)"만 적으면
 // 캐시·로딩·에러·재요청·중복 요청 합치기를 라이브러리가 맡아요.
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import type { CreateMedicationInput, IntakeStatus } from '@shared';
+import type { IntakeStatus } from '@shared';
+import type { NewMedication } from '../domain/newMedication.ts';
 import { createMedication, deleteIntake, getIntakes, getMedications, getSchedules, saveIntake } from './api.ts';
 
 // queryKey는 캐시의 "주소". 배열 앞부분이 같으면 한꺼번에 무효화할 수 있어요
@@ -144,9 +145,13 @@ export function useIntakes(from: string, to: string) {
 export function useCreateMedication() {
   const queryClient = useQueryClient();
   return useMutation({
-    mutationFn: (input: CreateMedicationInput) => createMedication(input),
-    // 성공하면 약 목록 캐시를 "낡음"으로 표시 → 보고 있는 화면이 있으면 자동으로 다시 가져옴
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: keys.medications }),
+    mutationFn: (input: NewMedication) => createMedication(input),
+    // 성공하면 약 목록·일정 캐시를 "낡음"으로 표시 → 보고 있는 화면이 있으면 자동으로 다시 가져옴
+    // (일정도 새로 생겼으니 오늘 화면에 바로 나오게)
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: keys.medications });
+      queryClient.invalidateQueries({ queryKey: keys.schedules });
+    },
   });
 }
 
@@ -435,8 +440,8 @@ export function StatsPage() {
 | `/` 열기 | 메뉴 `오늘 달력 통계 내 약`(오늘이 굵게), 0.5초 뒤 오늘 목록 |
 | `먹었어요` | **즉시** `1 / 2 복용 (50%)`, 제목 옆에 잠깐 `· 새로고침 중…` (저장 후 다시 받는 중) |
 | `내 약` | 주소 `/medications`, 약 4개 목록 |
-| `+ 약 등록` → 이름 `루테인`, 함량 `20mg` → 등록 | `저장 중…` → 주소가 `/medications`로 바뀌고 `✅ 루테인 등록했어요`, 목록 맨 아래 `루테인 20mg` |
-| 다시 `오늘` | `불러오는 중…` 없이 **바로** 목록 (캐시) |
+| `+ 약 등록` → 이름 `루테인`, 함량 `20mg`, 시각 `21:00` → 등록 | `저장 중…` → 주소가 `/medications`로 바뀌고 `✅ 루테인 등록했어요`, 목록 맨 아래 `루테인 20mg` |
+| 다시 `오늘` | `불러오는 중…` 없이 **바로** 목록(캐시), 0.5초쯤 뒤 맨 아래에 `21:00 루테인 1정 식후` 카드가 생김 (일정 캐시도 무효화했으니까) |
 | 주소창에 `/nope` | `없는 화면이에요. 오늘 화면으로` |
 | 브라우저 뒤로가기 | 이전 화면으로 (새로고침 없음) |
 
@@ -615,7 +620,7 @@ export function MedicationsPage() {
 ```tsx
 // MedicationForm
 interface MedicationFormProps {
-  onSubmit: (input: CreateMedicationInput) => void;
+  onSubmit: (input: NewMedication) => void;
   onCancel?: () => void;
 }
 
@@ -648,7 +653,7 @@ export function MedicationForm({ onSubmit, onCancel }: MedicationFormProps) {
 
 ## 체크포인트
 - [ ] 메뉴로 다섯 화면을 오가고, 뒤로가기·없는 주소가 동작한다
-- [ ] 약 등록 → 목록에 바로 반영, 오늘 화면으로 돌아올 때 로딩 없이 캐시로 보인다
+- [ ] 약 등록 → 목록에 바로 반영, 오늘 화면으로 돌아오면 로딩 없이 캐시로 보이고 새 약 카드가 생긴다
 - [ ] `<Link>`가 `<a>`와 다른 점을 History API로 설명할 수 있다
 - [ ] 서버 상태와 클라이언트 상태의 차이 세 가지를 말할 수 있다
 - [ ] queryKey·staleTime·invalidate가 각각 무슨 일을 하는지 말할 수 있다

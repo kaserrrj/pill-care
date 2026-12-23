@@ -139,11 +139,11 @@ export function overallRate(rates: DailyRate[]): number {
   return planned === 0 ? 0 : Math.round((taken / planned) * 100);
 }
 
-// 시간대별로 놓친(MISSED·SKIPPED) 횟수: 자주 놓치는 시간대 찾기
+// 시간대별로 놓친(MISSED) 횟수: 자주 놓치는 시간대 찾기 (건너뜀은 일부러 안 먹은 거라 빼요)
 export function missedByTime(intakes: IntakeRecord[]): { time: string; count: number }[] {
   const counts = new Map<string, number>();
   for (const r of intakes) {
-    if (r.status === 'TAKEN') continue;
+    if (r.status !== 'MISSED') continue; // 놓침만 셈 (건너뜀은 일부러 안 먹은 것)
     const time = r.scheduledAt.slice(11, 16);
     counts.set(time, (counts.get(time) ?? 0) + 1);
   }
@@ -324,13 +324,13 @@ import { MemoLab } from './lab/12-memo.tsx';
 ```
 복용 통계
 [주간] [월간]
-최근 7일 달성률 60% · 가장 자주 놓치는 시간 08:00 (2번)
+최근 7일 달성률 60% · 가장 자주 놓치는 시간 08:00 (1번)
 (막대그래프: 12/15 ~ 12/21, 100%는 초록, 50%는 노랑)
 메모 (입력해도 그래프는 다시 그리지 않아요. 콘솔 확인) [      ]
 ```
 | 한 것 | 결과 |
 |---|---|
-| `월간` | `최근 30일 달성률 70% · 가장 자주 놓치는 시간 08:00 (6번)`, 막대 30개 내외 |
+| `월간` | `최근 30일 달성률 70% · 가장 자주 놓치는 시간 08:00 (5번)`, 막대 30개 내외 |
 | 메모 칸에 `abc` 입력 | 콘솔에 `AdherenceChart 렌더링`이 **안 찍힘** (memo + useMemo 효과) |
 | 막대에 마우스 | 툴팁 `달성률 100%` |
 

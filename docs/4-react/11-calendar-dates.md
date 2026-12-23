@@ -167,10 +167,10 @@ seedIntakes(70);
 // 약·스케줄 데이터를 같이 쓰는 api 파일에서 쓰도록
 export type { IntakeRecord, Medication, MedicationSchedule };
 ```
-`src/api/api.ts`는 import 한 줄만 바꿔요.
+`src/api/api.ts`는 import만 바꿔요.
 ```ts
 import { db, respond } from './fakeServer.ts';
-import { toScheduledAt } from '../domain/date.ts';
+import { toDateString, toScheduledAt } from '../domain/date.ts';
 ```
 `src/pages/TodayPage.tsx`도 두 곳만 바꿔요.
 ```tsx

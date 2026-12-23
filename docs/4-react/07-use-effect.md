@@ -219,8 +219,9 @@ export type { IntakeRecord, Medication, MedicationSchedule };
 ```ts
 // 화면이 부르는 API 함수 모음. 화면은 이 파일만 알고, 안쪽이 가짜인지 진짜인지 몰라요.
 // 6단계에서 함수 안쪽만 fetch('/api/...')로 바꾸면 화면 코드는 그대로예요.
-import type { CreateMedicationInput, IntakeRecord, IntakeStatus, Medication, MedicationSchedule } from '@shared';
-import { db, respond, toScheduledAt } from './fakeServer.ts';
+import type { IntakeRecord, IntakeStatus, Medication, MedicationSchedule } from '@shared';
+import type { NewMedication } from '../domain/newMedication.ts';
+import { db, respond, toDateString, toScheduledAt } from './fakeServer.ts';
 
 export function getMedications(): Promise<Medication[]> {
   return respond(() => db.medications);
@@ -235,10 +236,19 @@ export function getIntakes(from: string, to: string): Promise<IntakeRecord[]> {
   return respond(() => db.intakes.filter((r) => r.scheduledAt.slice(0, 10) >= from && r.scheduledAt.slice(0, 10) <= to));
 }
 
-export function createMedication(input: CreateMedicationInput): Promise<Medication> {
+// 약과 일정을 한 번에 등록 (설계의 POST /api/medications). 일정은 오늘부터 매일
+export function createMedication({ medication, schedule }: NewMedication): Promise<Medication> {
   return respond(() => {
-    const med: Medication = { ...input, id: db.nextId++, userId: 1, createdAt: new Date().toISOString() };
+    const med: Medication = { ...medication, id: db.nextId++, userId: 1, createdAt: new Date().toISOString() };
     db.medications.push(med);
+    db.schedules.push({
+      id: db.nextId++,
+      medicationId: med.id,
+      schedule: { kind: 'DAILY', times: schedule.times },
+      mealTiming: schedule.mealTiming,
+      doseQty: schedule.doseQty,
+      startDate: toDateString(new Date()),
+    });
     return med;
   });
 }
