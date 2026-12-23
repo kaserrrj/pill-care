@@ -7,7 +7,7 @@ BEGIN;
 CREATE TABLE prescription (
   id            bigint GENERATED ALWAYS AS IDENTITY PRIMARY KEY,  -- 묶음 ID
   user_id       bigint NOT NULL REFERENCES app_user(id) ON DELETE CASCADE,  -- 누구의 처방인지
-  name          varchar(100) NOT NULL,               -- 묶음 이름 '감기', '위염'
+  name          varchar(100) NOT NULL,               -- 증상 '감기', '위염' (화면에는 "증상"으로 보여요)
   hospital      varchar(100),                        -- 병원·약국 이름 (선택)
   prescribed_on date,                                -- 처방일 (선택)
   created_at    timestamptz NOT NULL DEFAULT now(),   -- 입력 시각
@@ -30,7 +30,7 @@ CREATE INDEX idx_med_prescription ON medication (prescription_id) WHERE deleted_
 COMMENT ON TABLE  prescription               IS '처방 묶음 (감기·위염처럼 한 번에 받은 약들)';
 COMMENT ON COLUMN prescription.id            IS '묶음 ID';
 COMMENT ON COLUMN prescription.user_id       IS '사용자 ID';
-COMMENT ON COLUMN prescription.name          IS '묶음 이름';
+COMMENT ON COLUMN prescription.name          IS '증상 (감기, 위염)';
 COMMENT ON COLUMN prescription.hospital      IS '병원·약국 이름';
 COMMENT ON COLUMN prescription.prescribed_on IS '처방일';
 COMMENT ON COLUMN prescription.created_at    IS '입력 시각';
