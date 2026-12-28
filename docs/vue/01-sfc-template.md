@@ -116,6 +116,7 @@ cd vue-app
 npm install
 npm run dev
 ```
+- `Ok to proceed? (y)`가 나오면 `y`를 눌러요. create-vue를 처음 받을 때만 물어요.
 - `--bare`: 예시 화면 없이 뼈대만. `--prettier`: 코드 정렬 도구만 추가.
 - `--ts`를 안 붙였으니 JavaScript 프로젝트예요.
 - `http://localhost:5173/`에서 `You did it!`이 보이면 성공이에요.
@@ -336,8 +337,8 @@ Vue 3.5, create-vue 3.20261210.1, Vite 8.4. 연습 화면, 과제 정답, 더 �
 
 - 템플릿 문법(한국어): https://ko.vuejs.org/guide/essentials/template-syntax.html
 - 리스트 렌더링(한국어): https://ko.vuejs.org/guide/essentials/list.html
+- 폼 입력과 한글 조합(한국어): https://ko.vuejs.org/guide/essentials/forms.html
 - 싱글 파일 컴포넌트(한국어): https://ko.vuejs.org/guide/scaling-up/sfc.html
-- 무료 한국어 영상은 Vue 3 기준으로 확인된 것을 아직 못 찾아서 넣지 않았어요.
 
 ## 학습 기록 틀
 - **저장 파일**: `docs/study-log/vue.md` (새로 만들고 맨 위에 `# Vue 3 학습 기록`)
